@@ -11,3 +11,6 @@ outputs/
 offline_features/
 torchelastic_ilsu54gm/
 checkpoints_retrain/
+slurmFiles/
+offline_features_v2/
+obsolete/
