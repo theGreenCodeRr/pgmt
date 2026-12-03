@@ -53,16 +53,21 @@ NTU120_CLASSES = [
 ]
 
 
-def load_model_weights(model, checkpoint_path: str):
+def load_model_weights(checkpoint_path: str, window_size_override: int = None):
     ckpt = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
+    win_size = int(window_size_override or ckpt.get("window_size", 16))
+    model = PGMTPhase1V2(vis_dim=1024, grid_tokens=36, window_size=win_size, stage1_pretraining=True)
+
     state_dict = ckpt.get("model", ckpt.get("model_state_dict", ckpt))
     clean = {}
     for k, v in state_dict.items():
         clean_k = k.replace("_orig_mod.", "", 1).replace("module.", "", 1)
         clean[clean_k] = v
     missing, unexpected = model.load_state_dict(clean, strict=False)
-    logger.info(f"[*] Loaded {checkpoint_path} (missing={len(missing)}, unexpected={len(unexpected)})")
-    return model
+    logger.info(
+        f"[*] Loaded {checkpoint_path} (W={win_size}, missing={len(missing)}, unexpected={len(unexpected)})"
+    )
+    return model, win_size
 
 
 def get_text_embeddings(device, target_indices):
@@ -92,7 +97,8 @@ def get_text_embeddings(device, target_indices):
         ens = F.normalize(ens, dim=-1, eps=1e-8)
 
     del text_model
-    torch.cuda.empty_cache()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
     return single, ens
 
 
@@ -103,6 +109,7 @@ def main():
     parser.add_argument("--checkpoint", type=str, required=True)
     parser.add_argument("--feature_dir", type=str, default="/nashome/nurul/PGMT_Code/offline_features/ntu")
     parser.add_argument("--skeleton_dir", type=str, default="/tmp/skeleton_cache")
+    parser.add_argument("--window_size", type=int, default=None)
     parser.add_argument("--batch_size", type=int, default=256)
     parser.add_argument("--num_workers", type=int, default=4)
     args = parser.parse_args()
@@ -117,8 +124,8 @@ def main():
 
     idx_to_local = {g: l for l, g in enumerate(target_indices)}
 
-    model = PGMTPhase1V2(vis_dim=1024, grid_tokens=36, stage1_pretraining=True)
-    model = load_model_weights(model, args.checkpoint).to(device).eval()
+    model, win_size = load_model_weights(args.checkpoint, args.window_size)
+    model = model.to(device).eval()
 
     text_single, text_ens = get_text_embeddings(device, target_indices)
 
@@ -135,7 +142,8 @@ def main():
             shard_data = torch.load(sf, map_location="cpu", weights_only=True, mmap=True)
             ds = NTURGBD_Phase1V2Dataset(
                 shard_data=shard_data, skeleton_dir=args.skeleton_dir,
-                protocol=args.protocol, split=split_name, zsl_classes=zsl_count, skeleton_only=True,
+                protocol=args.protocol, split=split_name, zsl_classes=zsl_count,
+                window_size=win_size, skeleton_only=True, augment=False, return_dual_views=False,
             )
             if len(ds) == 0:
                 del shard_data, ds
@@ -144,12 +152,14 @@ def main():
             loader = DataLoader(ds, batch_size=args.batch_size, shuffle=False, num_workers=args.num_workers, pin_memory=True)
             for batch in tqdm(loader, desc=os.path.basename(sf), leave=False, ascii=True):
                 kin = batch["kinematic_streams"].to(device, non_blocking=True)
+                smask = batch["subject_mask"].to(device, non_blocking=True)
                 B, T = kin.shape[:2]
                 with torch.amp.autocast(device_type=device.type, dtype=torch.bfloat16):
-                    _, q_sem = model.encode_kinematics(kin)
-                    g_sem = q_sem.mean(dim=1).view(B, T, -1).mean(dim=1)
+                    _, q_sem = model.encode_kinematics(kin, subject_mask=smask)
+                    # Match training frame-level normalization before temporal mean-pooling
+                    g_sem_t = F.normalize(torch.nan_to_num(q_sem.mean(dim=1).float(), nan=0.0, posinf=0.0, neginf=0.0), p=2, dim=-1, eps=1e-8)
 
-                g_sem = F.normalize(torch.nan_to_num(g_sem.float(), nan=0.0, posinf=0.0, neginf=0.0), p=2, dim=-1, eps=1e-8)
+                g_sem = F.normalize(g_sem_t.view(B, T, -1).mean(dim=1), p=2, dim=-1, eps=1e-8)
 
                 logits_s = g_sem @ text_single.T
                 logits_e = g_sem @ text_ens.T

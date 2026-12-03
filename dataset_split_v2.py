@@ -1,5 +1,6 @@
 import os
 import re
+import math
 import logging
 from collections import defaultdict
 
@@ -12,13 +13,19 @@ logger = logging.getLogger(__name__)
 
 class NTURGBD_Phase1V2Dataset(Dataset):
     """
-    PGMT Phase 1 v2 Dataset (S2-Balanced+ Contiguous Shards):
+    PGMT Phase 1 v2 (Path 3) Dataset (S2-Balanced+ Contiguous Shards):
     - Reads contiguous v2 shard dictionaries (mmap-friendly) produced by extract_offline_features_v2.py.
     - Supports unified protocols: 'all' (full-dataset Phase 1), 'xsub', and 'xset',
       plus strict zero-shot splits (zsl_classes: 0, 10, 24).
     - Parses raw .skeleton files with ghost-body filtering (matching visual extractor) and
       clip-consistent SpineBase root-centering (preserves temporal motion & 2-person relative geometry).
-    - Synchronizes all T=6 kinematic windows to the exact saved video `frame_indices`.
+    - Uses non-redundant W=16 skeleton windows (matching NTU's median 11-frame anchor step) and
+      returns exact per-frame/per-subject `subject_mask` so absent Subject 2 never pollutes attention.
+    - Computes boundary-safe motion (zeroes velocity spikes when a subject enters/exits a window).
+    - During training (`return_dual_views=True`), emits three synchronized skeleton views:
+        * `kinematic_streams`       (clean view -> EMA teacher)
+        * `kinematic_streams_mild`  (mild 3D aug -> Cross-Modal grounding heads)
+        * `kinematic_streams_heavy` (heavy 3D yaw/pitch/roll/shear/scale/temporal aug -> Skeleton-SSL + MAMP)
     """
 
     def __init__(
@@ -28,11 +35,13 @@ class NTURGBD_Phase1V2Dataset(Dataset):
         protocol: str = "all",
         split: str = "all",
         zsl_classes: int = 0,
-        window_size: int = 30,
+        window_size: int = 16,
         max_subjects: int = 2,
         center_skeleton: bool = True,
         filter_ghost_bodies: bool = True,
         skeleton_only: bool = False,
+        augment: bool = False,
+        return_dual_views: bool = False,
     ):
         super().__init__()
 
@@ -62,6 +71,8 @@ class NTURGBD_Phase1V2Dataset(Dataset):
         self.center_skeleton = center_skeleton
         self.filter_ghost_bodies = filter_ghost_bodies
         self.skeleton_only = skeleton_only
+        self.augment = augment
+        self.return_dual_views = return_dual_views
 
         # NTU Kinect v2 Bone Connectivity (Target -> Source)
         self.bone_pairs = [
@@ -88,7 +99,7 @@ class NTURGBD_Phase1V2Dataset(Dataset):
         self.indices, self.sample_ids, self.actions = self._filter_shard()
         logger.info(
             f"[*] Shard Filtered ({self.protocol.upper()} | {self.split.upper()} | "
-            f"ZSL: {self.zsl_classes}). Valid Samples: {len(self.indices)}"
+            f"ZSL: {self.zsl_classes} | W={self.window_size}). Valid Samples: {len(self.indices)}"
         )
 
     @staticmethod
@@ -146,7 +157,9 @@ class NTURGBD_Phase1V2Dataset(Dataset):
         """
         Parses 3D skeleton coordinates with ghost-body filtering (consistent with
         extract_offline_features_v2.py) and clip-level SpineBase root-centering.
-        Returns torch.FloatTensor of shape (num_frames, max_subjects, 25, 3).
+        Returns:
+          kinematics:   torch.FloatTensor of shape (num_frames, max_subjects, 25, 3)
+          present_mask: torch.BoolTensor  of shape (num_frames, max_subjects)
         """
         with open(skel_path, "r") as f:
             lines = f.readlines()
@@ -281,22 +294,91 @@ class NTURGBD_Phase1V2Dataset(Dataset):
 
         # Clip-level SpineBase root-centering:
         # Subtract Subject 0's initial valid frame SpineBase (joint 0) from all present bodies/frames.
-        # This removes room-position bias while preserving temporal translation and 2-person relative distance.
         if self.center_skeleton and present_mask.any():
             subj0_frames = np.where(present_mask[:, 0])[0]
             if len(subj0_frames) > 0:
-                origin = kinematics[subj0_frames[0], 0, 0, :].copy()  # (3,)
+                origin = kinematics[subj0_frames[0], 0, 0, :].copy()
             else:
                 any_f, any_s = np.where(present_mask)
                 origin = kinematics[any_f[0], any_s[0], 0, :].copy()
 
             kinematics[present_mask] = kinematics[present_mask] - origin[None, :]
 
-        return torch.from_numpy(kinematics)
+        return torch.from_numpy(kinematics), torch.from_numpy(present_mask)
 
-    def _compute_kinematic_physics(self, joints_window: torch.Tensor) -> torch.Tensor:
+    @staticmethod
+    def _rotation_matrix_xyz(rx: float, ry: float, rz: float) -> torch.Tensor:
+        cx, sx = math.cos(rx), math.sin(rx)
+        cy, sy = math.cos(ry), math.sin(ry)
+        cz, sz = math.cos(rz), math.sin(rz)
+
+        Rx = torch.tensor([[1.0, 0.0, 0.0], [0.0, cx, -sx], [0.0, sx, cx]], dtype=torch.float32)
+        Ry = torch.tensor([[cy, 0.0, sy], [0.0, 1.0, 0.0], [-sy, 0.0, cy]], dtype=torch.float32)
+        Rz = torch.tensor([[cz, -sz, 0.0], [sz, cz, 0.0], [0.0, 0.0, 1.0]], dtype=torch.float32)
+        return (Rz @ Ry @ Rx).contiguous()
+
+    def _augment_skeleton_clip(
+        self,
+        kinematics: torch.Tensor,
+        present_mask: torch.Tensor,
+        mode: str = "mild",
+    ) -> torch.Tensor:
         """
-        joints_window: (W, S, V, 3) -> returns (3, W, S, V, 3) = [Joints, Bones, Motion].
+        Applies physically consistent 3D spatial augmentations to a full clip (F, S, V, 3)
+        BEFORE computing bones & motion, strictly preserving zero coordinates on absent subjects.
+          - mode='mild':  mild yaw (±15°), scale (0.90-1.10x), noise (σ=0.005).
+                          Safe for cross-modal alignment to 2D visual features.
+          - mode='heavy': full 360° yaw (±180°), pitch/roll (±15°), 3D shear (±0.15),
+                          scale (0.80-1.20x), noise (σ=0.01).
+                          Forces viewpoint- and anthropometry-invariant 3D kinematics in SSL/MAMP.
+        """
+        aug = kinematics.clone()
+        if not present_mask.any():
+            return aug
+
+        if mode == "mild":
+            yaw = float(np.random.uniform(-math.radians(15.0), math.radians(15.0)))
+            pitch = float(np.random.uniform(-math.radians(5.0), math.radians(5.0)))
+            roll = float(np.random.uniform(-math.radians(5.0), math.radians(5.0)))
+            scale = float(np.random.uniform(0.90, 1.10))
+            noise_std = 0.005
+            transform = self._rotation_matrix_xyz(pitch, yaw, roll) * scale
+        elif mode == "heavy":
+            yaw = float(np.random.uniform(-math.pi, math.pi))
+            pitch = float(np.random.uniform(-math.radians(15.0), math.radians(15.0)))
+            roll = float(np.random.uniform(-math.radians(15.0), math.radians(15.0)))
+            scale = float(np.random.uniform(0.80, 1.20))
+            noise_std = 0.01
+            rot = self._rotation_matrix_xyz(pitch, yaw, roll)
+            # 3D shear matrix (standard in skeleton SSL: AimCLR / ActCLR / HiCLR)
+            s = np.random.uniform(-0.15, 0.15, size=6).astype(np.float32)
+            shear = torch.tensor([
+                [1.0, s[0], s[1]],
+                [s[2], 1.0, s[3]],
+                [s[4], s[5], 1.0],
+            ], dtype=torch.float32)
+            transform = (shear @ rot) * scale
+        else:
+            return aug
+
+        # Apply linear 3D transform to present frames/subjects
+        aug = torch.matmul(aug, transform.T)
+        if noise_std > 0.0:
+            aug = aug + torch.randn_like(aug) * noise_std
+
+        # Keep absent subjects strictly zero
+        aug = aug * present_mask.unsqueeze(-1).unsqueeze(-1).to(aug.dtype)
+        return aug
+
+    def _compute_kinematic_physics(
+        self,
+        joints_window: torch.Tensor,
+        mask_window: torch.Tensor,
+    ) -> torch.Tensor:
+        """
+        joints_window: (W, S, V, 3), mask_window: (W, S) bool
+        Returns (3, W, S, V, 3) = [Joints, Bones, Motion] with boundary-safe motion
+        (zeroes velocity spikes when a subject enters/exits mid-window).
         """
         bones = torch.zeros_like(joints_window)
         for target, source in self.bone_pairs:
@@ -304,25 +386,75 @@ class NTURGBD_Phase1V2Dataset(Dataset):
 
         padded_joints = torch.cat([joints_window[0:1], joints_window], dim=0)
         motion = padded_joints[1:] - padded_joints[:-1]
-        return torch.stack([joints_window, bones, motion], dim=0)
 
-    def _extract_skeleton_window(self, kinematics: torch.Tensor, anchor_idx: int, total_frames: int) -> torch.Tensor:
+        # Zero motion whenever either current or previous frame lacks the subject
+        padded_mask = torch.cat([mask_window[0:1], mask_window], dim=0)
+        valid_transition = (padded_mask[1:] & padded_mask[:-1]).unsqueeze(-1).unsqueeze(-1).to(motion.dtype)
+        motion = motion * valid_transition
+
+        # Strictly zero absent subjects across all 3 streams
+        valid_cur = mask_window.unsqueeze(-1).unsqueeze(-1).to(joints_window.dtype)
+        joints_clean = joints_window * valid_cur
+        bones_clean = bones * valid_cur
+        return torch.stack([joints_clean, bones_clean, motion], dim=0)
+
+    def _extract_skeleton_window(
+        self,
+        kinematics: torch.Tensor,
+        present_mask: torch.Tensor,
+        anchor_idx: int,
+        total_frames: int,
+    ):
         anchor_idx = max(0, min(total_frames - 1, int(anchor_idx)))
         half_win = self.window_size // 2
         start_idx = max(0, anchor_idx - half_win)
         end_idx = min(total_frames, anchor_idx + half_win + (self.window_size % 2))
 
         skel_win = kinematics[start_idx:end_idx]
+        mask_win = present_mask[start_idx:end_idx]
+
         if skel_win.shape[0] < self.window_size:
             pad_length = self.window_size - skel_win.shape[0]
             if start_idx == 0:
-                padding = skel_win[0:1].repeat(pad_length, 1, 1, 1)
-                skel_win = torch.cat([padding, skel_win], dim=0)
+                skel_pad = skel_win[0:1].repeat(pad_length, 1, 1, 1)
+                mask_pad = mask_win[0:1].repeat(pad_length, 1)
+                skel_win = torch.cat([skel_pad, skel_win], dim=0)
+                mask_win = torch.cat([mask_pad, mask_win], dim=0)
             else:
-                padding = skel_win[-1:].repeat(pad_length, 1, 1, 1)
-                skel_win = torch.cat([skel_win, padding], dim=0)
+                skel_pad = skel_win[-1:].repeat(pad_length, 1, 1, 1)
+                mask_pad = mask_win[-1:].repeat(pad_length, 1)
+                skel_win = torch.cat([skel_win, skel_pad], dim=0)
+                mask_win = torch.cat([mask_win, mask_pad], dim=0)
 
-        return skel_win
+        return skel_win, mask_win
+
+    def _build_streams_for_anchors(
+        self,
+        kinematics: torch.Tensor,
+        present_mask: torch.Tensor,
+        anchor_indices: list,
+        total_frames: int,
+        temporal_jitter: int = 0,
+    ):
+        if temporal_jitter > 0:
+            jittered = [
+                max(0, min(total_frames - 1, int(a) + int(np.random.randint(-temporal_jitter, temporal_jitter + 1))))
+                for a in anchor_indices
+            ]
+            # Preserve chronological ordering across T=6 frames
+            jittered.sort()
+            anchors = jittered
+        else:
+            anchors = anchor_indices
+
+        physics_streams = []
+        subject_masks = []
+        for anchor in anchors:
+            skel_win, mask_win = self._extract_skeleton_window(kinematics, present_mask, anchor, total_frames)
+            physics_streams.append(self._compute_kinematic_physics(skel_win, mask_win))
+            subject_masks.append(mask_win)
+
+        return torch.stack(physics_streams), torch.stack(subject_masks)  # (T, 3, W, S, 25, 3), (T, W, S)
 
     def __getitem__(self, idx):
         for attempt in range(5):
@@ -336,23 +468,53 @@ class NTURGBD_Phase1V2Dataset(Dataset):
                 if not os.path.exists(skel_path):
                     raise FileNotFoundError(f"Missing skeleton file: {skel_path}")
 
-                kinematics = self._parse_ntu_skeleton_clean(skel_path)
-                total_frames = kinematics.shape[0]
+                kin_clean, present_mask = self._parse_ntu_skeleton_clean(skel_path)
+                total_frames = kin_clean.shape[0]
                 if total_frames <= 0:
                     raise ValueError("Skeleton contains 0 frames")
 
                 # Synchronize strictly to the exact video frame indices saved in the v2 shard!
                 frame_indices = self.shard_data["frame_indices"][row_idx].tolist()
-                physics_streams = []
-                for anchor in frame_indices:
-                    skel_win = self._extract_skeleton_window(kinematics, anchor, total_frames)
-                    physics_streams.append(self._compute_kinematic_physics(skel_win))
 
-                out = {
-                    "sample_id": sample_id,
-                    "action_label": action_label,
-                    "kinematic_streams": torch.stack(physics_streams),                       # (6, 3, 30, 2, 25, 3) fp32
-                }
+                if self.return_dual_views:
+                    # 1) Clean view (for EMA teacher)
+                    streams_clean, mask_clean = self._build_streams_for_anchors(
+                        kin_clean, present_mask, frame_indices, total_frames, temporal_jitter=0
+                    )
+                    # 2) Mild view (for Cross-Modal student heads)
+                    kin_mild = self._augment_skeleton_clip(kin_clean, present_mask, mode="mild")
+                    streams_mild, mask_mild = self._build_streams_for_anchors(
+                        kin_mild, present_mask, frame_indices, total_frames, temporal_jitter=2
+                    )
+                    # 3) Heavy view (for 3D View/Scale-Invariant Skeleton-SSL + MAMP)
+                    kin_heavy = self._augment_skeleton_clip(kin_clean, present_mask, mode="heavy")
+                    streams_heavy, mask_heavy = self._build_streams_for_anchors(
+                        kin_heavy, present_mask, frame_indices, total_frames, temporal_jitter=4
+                    )
+
+                    out = {
+                        "sample_id": sample_id,
+                        "action_label": action_label,
+                        "kinematic_streams": streams_clean,          # (6, 3, W, 2, 25, 3) fp32
+                        "subject_mask": mask_clean,                  # (6, W, 2) bool
+                        "kinematic_streams_mild": streams_mild,      # (6, 3, W, 2, 25, 3) fp32
+                        "subject_mask_mild": mask_mild,              # (6, W, 2) bool
+                        "kinematic_streams_heavy": streams_heavy,    # (6, 3, W, 2, 25, 3) fp32
+                        "subject_mask_heavy": mask_heavy,            # (6, W, 2) bool
+                    }
+                else:
+                    kin_use = self._augment_skeleton_clip(kin_clean, present_mask, mode="mild") if self.augment else kin_clean
+                    jitter = 2 if self.augment else 0
+                    streams, mask = self._build_streams_for_anchors(
+                        kin_use, present_mask, frame_indices, total_frames, temporal_jitter=jitter
+                    )
+                    out = {
+                        "sample_id": sample_id,
+                        "action_label": action_label,
+                        "kinematic_streams": streams,                # (6, 3, W, 2, 25, 3) fp32
+                        "subject_mask": mask,                        # (6, W, 2) bool
+                    }
+
                 if not self.skeleton_only:
                     out.update({
                         "siglip_grid": self.shard_data["siglip_grid"][row_idx].clone(),      # (6, 36, 1024) bf16
