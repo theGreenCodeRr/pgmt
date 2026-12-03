@@ -5,7 +5,7 @@
 
 ---
 
-## 1. Verified Phase 1 — Version 1 Baseline
+## 1. Verified Phase 1 — Version 1 Base
 
 - **Pipeline**: `obsolete/v1_pipeline/` (`pgmt_split_architecture.py`, `dataset_split.py`, `train_split.py`, `eval_inductive.py`) + `obsolete/tmp_archive/extract_offline_features.py`.
 - **Key traits**:
