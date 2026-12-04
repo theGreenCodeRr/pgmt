@@ -10,6 +10,20 @@ from torch.utils.data import Dataset
 
 logger = logging.getLogger(__name__)
 
+# Official SynSE (ICIP 2021) / SMIE (ACM MM 2023) / PURLS (CVPR 2024) NTU-120 ZSL unseen splits.
+# Stored as 0-indexed action IDs (NTU filename A### -> int(###) - 1):
+# - 110/10 unseen (10 classes): A5 (drop), A14 (wear jacket), A38 (salute), A44 (touch head/headache),
+#   A50 (punch/slap), A66 (juggle table tennis), A89 (put into bag), A96 (cross arms),
+#   A100 (butt kicks), A107 (wield knife).
+SYNSE_NTU120_UNSEEN_10 = (4, 13, 37, 43, 49, 65, 88, 95, 99, 106)
+
+# - 96/24 unseen (24 classes): A6, A10, A12, A17, A19, A21, A23, A30, A36, A40, A46, A50,
+#   A60, A69, A71, A82, A85, A88, A94, A95, A105, A114, A115, A120.
+SYNSE_NTU120_UNSEEN_24 = (
+    5, 9, 11, 16, 18, 20, 22, 29, 35, 39, 45, 49,
+    59, 68, 70, 81, 84, 87, 93, 94, 104, 113, 114, 119,
+)
+
 
 class NTURGBD_Phase1V2Dataset(Dataset):
     """
@@ -90,9 +104,9 @@ class NTURGBD_Phase1V2Dataset(Dataset):
         }
 
         if self.zsl_classes == 10:
-            self.unseen_classes = set(range(110, 120))
+            self.unseen_classes = set(SYNSE_NTU120_UNSEEN_10)
         elif self.zsl_classes == 24:
-            self.unseen_classes = set(range(96, 120))
+            self.unseen_classes = set(SYNSE_NTU120_UNSEEN_24)
         else:
             self.unseen_classes = set()
 

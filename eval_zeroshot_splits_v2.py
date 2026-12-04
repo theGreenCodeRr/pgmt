@@ -15,7 +15,11 @@ from torch.utils.data import DataLoader
 from transformers import AutoTokenizer, SiglipTextModel
 from tqdm import tqdm
 
-from dataset_split_v2 import NTURGBD_Phase1V2Dataset
+from dataset_split_v2 import (
+    NTURGBD_Phase1V2Dataset,
+    SYNSE_NTU120_UNSEEN_10,
+    SYNSE_NTU120_UNSEEN_24,
+)
 from pgmt_split_architecture_v2 import PGMTPhase1V2
 
 logging.basicConfig(
@@ -53,7 +57,13 @@ NTU120_CLASSES = [
 ]
 
 
-def load_model_weights(checkpoint_path: str, window_size_override: int = None):
+# Reciprocal 2-person actions whose NTU label phrase takes a plural subject ("two people ...")
+# 57: handshaking (A58), 58: walking towards each other (A59), 59: walking apart from each other (A60),
+# 111: high-five (A112), 112: cheers and drink (A113), 119: rock-paper-scissors (A120)
+RECIPROCAL_TWO_PERSON_INDICES = {57, 58, 59, 111, 112, 119}
+
+
+def load_model_weights(checkpoint_path: str, window_size_override: int = None, use_ema: bool = False):
     ckpt = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
     win_size = int(window_size_override or ckpt.get("window_size", 16))
     model = PGMTPhase1V2(vis_dim=1024, grid_tokens=36, window_size=win_size, stage1_pretraining=True)
@@ -67,7 +77,29 @@ def load_model_weights(checkpoint_path: str, window_size_override: int = None):
     logger.info(
         f"[*] Loaded {checkpoint_path} (W={win_size}, missing={len(missing)}, unexpected={len(unexpected)})"
     )
+    if use_ema and isinstance(ckpt, dict) and "ema_teacher" in ckpt:
+        ema_missing, ema_unexp = model.load_state_dict(ckpt["ema_teacher"], strict=False)
+        logger.info(
+            f"[*] Overlaid EMA teacher backbone weights (missing={len(ema_missing)}, unexpected={len(ema_unexp)})"
+        )
     return model, win_size
+
+
+def _format_prompt(class_idx: int, template_idx: int) -> str:
+    cls_name = NTU120_CLASSES[class_idx]
+    if class_idx in RECIPROCAL_TWO_PERSON_INDICES:
+        templates = (
+            "A video of two people {}.",
+            "A photo of two people {}.",
+            "Two people {}.",
+        )
+    else:
+        templates = (
+            "A video of a person {}.",
+            "A photo of a person {}.",
+            "A person {}.",
+        )
+    return templates[template_idx].format(cls_name)
 
 
 def get_text_embeddings(device, target_indices):
@@ -79,19 +111,14 @@ def get_text_embeddings(device, target_indices):
         text_model = SiglipTextModel.from_pretrained("google/siglip-large-patch16-384").to(device)
     text_model.eval()
 
-    templates = [
-        "A video of a person {}.",
-        "A photo of a person {}.",
-        "An indoor camera view of someone {}.",
-    ]
     with torch.inference_mode():
-        p_single = [f"A video of a person {NTU120_CLASSES[i]}." for i in target_indices]
+        p_single = [_format_prompt(i, 0) for i in target_indices]
         inp = tokenizer(p_single, padding="max_length", return_tensors="pt", truncation=True).to(device)
         single = F.normalize(text_model(**inp).pooler_output.float(), dim=-1, eps=1e-8)
 
         ens = torch.zeros_like(single)
-        for tmpl in templates:
-            prompts = [tmpl.format(NTU120_CLASSES[i]) for i in target_indices]
+        for t_idx in range(3):
+            prompts = [_format_prompt(i, t_idx) for i in target_indices]
             inp = tokenizer(prompts, padding="max_length", return_tensors="pt", truncation=True).to(device)
             ens += F.normalize(text_model(**inp).pooler_output.float(), dim=-1, eps=1e-8)
         ens = F.normalize(ens, dim=-1, eps=1e-8)
@@ -103,7 +130,7 @@ def get_text_embeddings(device, target_indices):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="PGMT Phase 1 v2 Zero-Shot Evaluation (110/10, 96/24, or All-120)")
+    parser = argparse.ArgumentParser(description="PGMT Phase 1 v2 Zero-Shot Evaluation (SynSE 110/10, 96/24, or All-120)")
     parser.add_argument("--split_type", type=str, required=True, choices=["110_10", "96_24", "all_120"])
     parser.add_argument("--protocol", type=str, default="xsub", choices=["all", "xsub", "xset"])
     parser.add_argument("--checkpoint", type=str, required=True)
@@ -112,19 +139,20 @@ def main():
     parser.add_argument("--window_size", type=int, default=None)
     parser.add_argument("--batch_size", type=int, default=256)
     parser.add_argument("--num_workers", type=int, default=4)
+    parser.add_argument("--use_ema", action="store_true", help="Overlay EMA teacher backbone weights if stored in checkpoint")
     args = parser.parse_args()
 
     device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
     if args.split_type == "110_10":
-        target_indices, zsl_count, split_name = list(range(110, 120)), 10, "test"
+        target_indices, zsl_count, split_name = list(SYNSE_NTU120_UNSEEN_10), 10, "test"
     elif args.split_type == "96_24":
-        target_indices, zsl_count, split_name = list(range(96, 120)), 24, "test"
+        target_indices, zsl_count, split_name = list(SYNSE_NTU120_UNSEEN_24), 24, "test"
     else:
         target_indices, zsl_count, split_name = list(range(120)), 0, ("all" if args.protocol == "all" else "test")
 
     idx_to_local = {g: l for l, g in enumerate(target_indices)}
 
-    model, win_size = load_model_weights(args.checkpoint, args.window_size)
+    model, win_size = load_model_weights(args.checkpoint, args.window_size, use_ema=args.use_ema)
     model = model.to(device).eval()
 
     text_single, text_ens = get_text_embeddings(device, target_indices)
