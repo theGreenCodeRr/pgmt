@@ -4,7 +4,7 @@
 
 ### *Reason-Slower, React-Faster: Render-Free Kinematic Grounding for Real-Time Embodied AI*
 
-[![Research](https://img.shields.io/badge/Research-PhD_Pipeline_(2026--2028)-0A66C2?style=flat-square)](#5-phase-roadmap)
+[![Research](https://img.shields.io/badge/Research-PhD_Pipeline_2026--2028-0A66C2?style=flat-square)](#5-phase-roadmap)
 [![Framework](https://img.shields.io/badge/Framework-PyTorch-EE4C2C?style=flat-square&logo=pytorch&logoColor=white)](https://pytorch.org/)
 [![Phase 1](https://img.shields.io/badge/Phase_1-Active-2EA44F?style=flat-square)](#5-phase-roadmap)
 [![License](https://img.shields.io/badge/License-All_Rights_Reserved-6E7781?style=flat-square)](#license)
@@ -82,11 +82,11 @@ flowchart LR
 
 ### 1. Multi-Stream 3D Kinematic Representation
 
-Given a 3D skeleton sequence sampled around $T=6$ anchor timestamps with contiguous temporal windows of length $W$, PGMT constructs four physical streams—root-centered 3D joint positions $\mathbf{J}$, directed anatomical bone vectors $\mathbf{B}$, frame-to-frame joint velocities $\mathbf{V}_J$, and angular bone velocities $\mathbf{V}_B$—and encodes them via a factorized Spatio-Temporal Hypergraph Transformer (`MS-HyperTR-ST`) with multi-scale anatomical graph priors $\mathcal{A} = \{\mathbf{A}_1, \mathbf{A}_2, \mathbf{H}_{\text{part}}, \mathbf{H}_{\text{cross}}\}$ and 1D Rotary Positional Embeddings (RoPE) into compact part-grounded tokens:
+Given a 3D skeleton sequence sampled around $T=6$ anchor timestamps with contiguous temporal windows of length $W$, PGMT constructs four physical streams—root-centered 3D joint positions $\mathbf{J}$, directed anatomical bone vectors $\mathbf{B}$, frame-to-frame joint velocities $\mathbf{V}_J$, and angular bone velocities $\mathbf{V}_B$—and encodes them via a factorized Spatio-Temporal Hypergraph Transformer (`MS-HyperTR-ST`) with multi-scale anatomical graph priors $\mathcal{A} = \lbrace \mathbf{A}_1, \mathbf{A}_2, \mathbf{H}_{\text{part}}, \mathbf{H}_{\text{cross}} \rbrace$ and 1D Rotary Positional Embeddings (RoPE) into compact part-grounded tokens:
 
-$$
-\mathbf{Z}_{\text{kin}} = \mathcal{P}_{\text{part}}\!\Big(f_{\text{ST-Hyper}}\big(\mathbf{J}, \mathbf{B}, \mathbf{V}_J, \mathbf{V}_B;\, \mathcal{A}, \text{RoPE}_{1\text{D}}\big)\Big) \in \mathbb{R}^{T \times Q \times D}, \qquad (T=6,\; Q=4,\; D=1024)
-$$
+```math
+\mathbf{Z}_{\text{kin}} = \mathcal{P}_{\text{part}}\Big(f_{\text{ST-Hyper}}\big(\mathbf{J}, \mathbf{B}, \mathbf{V}_J, \mathbf{V}_B; \mathcal{A}, \text{RoPE}_{\text{1D}}\big)\Big) \in \mathbb{R}^{T \times Q \times D}, \qquad (T=6,\quad Q=4,\quad D=1024)
+```
 
 where $\mathcal{P}_{\text{part}}$ pools the 25-joint skeletal graph into 5 anatomical body parts and cross-attends $Q=4$ orthogonal learnable role queries per anchor frame.
 
@@ -94,9 +94,9 @@ where $\mathcal{P}_{\text{part}}$ pools the 25-joint skeletal graph into 5 anato
 
 To prevent geometric instance separation from distorting open-vocabulary language semantics, Phase 1 optimizes a **100% label-free** objective pairing decoupled geometric and semantic cross-modal alignment with asymmetric visible-only kinematic self-supervision:
 
-$$
-\mathcal{L}_{\text{Phase1}} = \underbrace{\lambda_{\text{EMA}}\,\mathcal{L}_{\text{EMA}} + \lambda_{\text{VIC}}\,\mathcal{L}_{\text{VICReg}} + \lambda_{\text{MAMP}}\,\mathcal{L}_{\text{MAMP}} + \lambda_{\text{Orth}}\,\mathcal{L}_{\text{Orth}}}_{\text{Pure Kinematic Self-Supervision \& Token Diversity}} + \gamma(t)\!\underbrace{\Big(\lambda_{\text{Geo}}\,\mathcal{L}_{\text{Geo}} + \lambda_{\text{Sem}}\,\mathcal{L}_{\text{Sem}} + \lambda_{\text{Delta}}\,\mathcal{L}_{\text{Delta}}\Big)}_{\text{Decoupled Visual-Kinematic Grounding}}
-$$
+```math
+\mathcal{L}_{\text{Phase1}} = \underbrace{\lambda_{\text{EMA}}\mathcal{L}_{\text{EMA}} + \lambda_{\text{VIC}}\mathcal{L}_{\text{VICReg}} + \lambda_{\text{MAMP}}\mathcal{L}_{\text{MAMP}} + \lambda_{\text{Orth}}\mathcal{L}_{\text{Orth}}}_{\text{Pure Kinematic Self-Supervision and Token Diversity}} + \gamma(t)\underbrace{\Big(\lambda_{\text{Geo}}\mathcal{L}_{\text{Geo}} + \lambda_{\text{Sem}}\mathcal{L}_{\text{Sem}} + \lambda_{\text{Delta}}\mathcal{L}_{\text{Delta}}\Big)}_{\text{Decoupled Visual-Kinematic Grounding}}
+```
 
 where $\mathcal{L}_{\text{Geo}}$ enforces global and 1-to-1 part-level geometric grounding, $\mathcal{L}_{\text{Sem}}$ anchors skeletal semantics inside the frozen vision-language cone, $\mathcal{L}_{\text{Delta}}$ aligns multi-scale temporal differences to cancel static room bias, $\mathcal{L}_{\text{MAMP}}$ reconstructs masked multi-stride motion velocities from visible-only tokens, and $\gamma(t)$ applies late-stage cross-modal tapering.
 
@@ -104,17 +104,17 @@ where $\mathcal{L}_{\text{Geo}}$ enforces global and 1-to-1 part-level geometric
 
 For multimodal reasoning without 3D-to-2D rendering, the 24 skeletal queries cross-attend over cached visual scene keys/values $(\mathbf{K}_{\text{vis}}, \mathbf{V}_{\text{vis}})$ and project directly into the token embedding space of the sparse MoE Learner LLM (`Qwen4-35B-A3B`) to generate a physically verified 4-Step Grounded MCoT trace $\mathbf{y} = (y_1, \dots, y_L)$:
 
-$$
-\mathbf{H}_{\text{bridge}} = \mathcal{F}_{\text{proj}}\!\Big(\text{LN}\big(\text{CrossAttn}(\mathbf{Q}_{\text{geo}}, \mathbf{K}_{\text{vis}}, \mathbf{V}_{\text{vis}}) + \mathbf{Q}_{\text{sem}}\big)\Big), \qquad p_{\theta}(\mathbf{y} \mid \mathbf{H}_{\text{bridge}}, \mathbf{x}_{\text{prompt}}) = \prod_{l=1}^{L} p_{\theta}\!\big(y_l \mid y_{<l}, \mathbf{H}_{\text{bridge}}, \mathbf{x}_{\text{prompt}}\big)
-$$
+```math
+\mathbf{H}_{\text{bridge}} = \mathcal{F}_{\text{proj}}\Big(\text{LN}\big(\text{CrossAttn}(\mathbf{Q}_{\text{geo}}, \mathbf{K}_{\text{vis}}, \mathbf{V}_{\text{vis}}) + \mathbf{Q}_{\text{sem}}\big)\Big), \qquad p_{\theta}(\mathbf{y} \mid \mathbf{H}_{\text{bridge}}, \mathbf{x}_{\text{prompt}}) = \prod_{l=1}^{L} p_{\theta}\big(y_l \mid y_{<l}, \mathbf{H}_{\text{bridge}}, \mathbf{x}_{\text{prompt}}\big)
+```
 
 ### 4. Difficulty-Aware Knowledge Distillation with Physicality Gate (Phase 4)
 
-In Phase 4—the **exclusive Expert LLM phase**—complex reasoning traces from the largest available frontier Expert LLM $\mathcal{E}$ are selectively distilled into the Learner MoE $\mathcal{S}$ (`Qwen4-35B-A3B`) using a Physicality Gate $g_{\text{phys}}(x) \in \{0, 1\}$ that verifies 3D kinematic consistency and weights samples by difficulty $w_{\text{diff}}(x)$:
+In Phase 4—the **exclusive Expert LLM phase**—complex reasoning traces from the largest available frontier Expert LLM $\mathcal{E}$ are selectively distilled into the Learner MoE $\mathcal{S}$ (`Qwen4-35B-A3B`) using a Physicality Gate $g_{\text{phys}}(x) \in \lbrace 0, 1 \rbrace$ that verifies 3D kinematic consistency and weights samples by difficulty $w_{\text{diff}}(x)$:
 
-$$
-\mathcal{L}_{\text{DA-KD}} = \mathbb{E}_{x \sim \mathcal{D}}\!\Big[\,\mathcal{L}_{\text{CE}}\big(\mathcal{S}(x), \mathbf{y}\big) + \alpha\, w_{\text{diff}}(x)\, g_{\text{phys}}(x)\,\mathcal{D}_{\text{distill}}\!\big(\mathcal{E}(x) \,\|\, \mathcal{S}(x)\big)\,\Big]
-$$
+```math
+\mathcal{L}_{\text{DA-KD}} = \mathbb{E}_{x \sim \mathcal{D}}\Big[\mathcal{L}_{\text{CE}}\big(\mathcal{S}(x), \mathbf{y}\big) + \alpha w_{\text{diff}}(x) g_{\text{phys}}(x)\mathcal{D}_{\text{distill}}\big(\mathcal{E}(x) \Vert \mathcal{S}(x)\big)\Big]
+```
 
 where $\mathcal{D}_{\text{distill}}$ supports either white-box top-$k$ logit / Spearman rank correlation (SRCC) distillation (local open-weight flagship MoE) or black-box sequence-level trace distillation (frontier API model).
 
