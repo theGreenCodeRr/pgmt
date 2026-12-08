@@ -24,7 +24,7 @@ Transitioning Vision-Language Models (VLMs) and Vision-Language-Action (VLA) mod
 
 1. **Temporal Mismatch (5 Hz vs. 60 Hz):** Dense multimodal transformers operate at low visual frame rates (~1–10 Hz), failing to resolve rapid 3D human joint kinematics (~30–60 Hz) without excessive latency.
 2. **3D-to-2D Rendering Irony:** Monolithic pixel models lack explicit 3D skeletal topology and are vulnerable to clutter and background bias, whereas rendering-based skeleton-to-LLM methods project sparse 3D skeletons back into dense 2D images—reintroducing heavy visual compute and VRAM bloat.
-3. **Reasoning-Efficiency Paradox:** Unconstrained chain-of-thought prompting and multi-turn agentic loops inflate inference latency, preventing closed-loop deployment on resource-constrained edge robotics platforms ($>25\text{ FPS}$).
+3. **Reasoning-Efficiency Paradox:** Unconstrained chain-of-thought prompting and multi-turn agentic loops inflate inference latency, preventing closed-loop deployment on resource-constrained edge robotics platforms (>25 FPS).
 
 **PGMT (Pose-Grounded Multimodal Transformer)** addresses these limitations with a **"Reason-Slower, React-Faster"** paradigm. It decouples slow-changing RGB scene semantics (~3–5 Hz) from fast-changing 4-stream 3D skeletal kinematics (~30–60 Hz), compressing sparse skeletal dynamics directly into **24 orthogonal, part-grounded graph tokens** of shape `(B, T=6, Q=4, D=1024)`. These compact tokens bridge non-Euclidean 3D human kinematics directly to vision-language manifolds and sparse Mixture-of-Experts (MoE) LLMs without 3D-to-2D rendering.
 
@@ -33,7 +33,7 @@ Transitioning Vision-Language Models (VLMs) and Vision-Language-Action (VLA) mod
 | Pillar | Core Principle |
 | :--- | :--- |
 | **1. Structural Primacy** | Encode human motion natively as 4-stream 3D spatio-temporal graphs/hypergraphs rather than flattened 2D pixels. |
-| **2. Asynchronicity** | Cache low-frequency scene semantics (~3–5 Hz) while streaming high-frequency 3D skeletal pose (~30–60 Hz) to sustain $>25\text{ FPS}$ edge inference. |
+| **2. Asynchronicity** | Cache low-frequency scene semantics (~3–5 Hz) while streaming high-frequency 3D skeletal pose (~30–60 Hz) to sustain >25 FPS edge inference. |
 | **3. Semantic Grounding** | Align sparse 3D kinematic tokens directly to continuous vision-language spaces for label-free, open-vocabulary understanding. |
 | **4. Physical Consistency** | Anchor cross-modal representations in explicit 3D joints, directed bone vectors, and multi-stride velocities to suppress spatial hallucinations. |
 | **5. Explainable Inference** | Enforce a structured **4-Step Grounded Multimodal Chain-of-Thought (Grounded MCoT)** reasoning protocol (*Actor & Object ID → Action Understanding → Spatial Grounding → Physical Verification*). |
@@ -82,13 +82,13 @@ flowchart LR
 
 ### 1. Multi-Stream 3D Kinematic Representation
 
-Given a 3D skeleton sequence sampled around $T=6$ anchor timestamps with contiguous temporal windows of length $W$, PGMT constructs four physical streams—root-centered 3D joint positions $\mathbf{J}$, directed anatomical bone vectors $\mathbf{B}$, frame-to-frame joint velocities $\mathbf{V}_J$, and angular bone velocities $\mathbf{V}_B$—and encodes them via a factorized Spatio-Temporal Hypergraph Transformer (`MS-HyperTR-ST`) with multi-scale anatomical graph priors $\mathcal{A} = \lbrace \mathbf{A}_1, \mathbf{A}_2, \mathbf{H}_{\text{part}}, \mathbf{H}_{\text{cross}} \rbrace$ and 1D Rotary Positional Embeddings (RoPE) into compact part-grounded tokens:
+Given a 3D skeleton sequence sampled around $T=6$ anchor timestamps with contiguous temporal windows of length $W$, PGMT constructs four physical streams—root-centered 3D joint positions $\mathbf{J}$, directed anatomical bone vectors $\mathbf{B}$, frame-to-frame joint velocities $`\mathbf{V}_J`$, and angular bone velocities $`\mathbf{V}_B`$—and encodes them via a factorized Spatio-Temporal Hypergraph Transformer (`MS-HyperTR-ST`) with multi-scale anatomical graph priors $`\mathcal{A} = \{\mathbf{A}_1, \mathbf{A}_2, \mathbf{H}_{\text{part}}, \mathbf{H}_{\text{cross}}\}`$ and 1D Rotary Positional Embeddings (RoPE) into compact part-grounded tokens:
 
 ```math
 \mathbf{Z}_{\text{kin}} = \mathcal{P}_{\text{part}}\Big(f_{\text{ST-Hyper}}\big(\mathbf{J}, \mathbf{B}, \mathbf{V}_J, \mathbf{V}_B; \mathcal{A}, \text{RoPE}_{\text{1D}}\big)\Big) \in \mathbb{R}^{T \times Q \times D}, \qquad (T=6,\quad Q=4,\quad D=1024)
 ```
 
-where $\mathcal{P}_{\text{part}}$ pools the 25-joint skeletal graph into 5 anatomical body parts and cross-attends $Q=4$ orthogonal learnable role queries per anchor frame.
+where $`\mathcal{P}_{\text{part}}`$ pools the 25-joint skeletal graph into 5 anatomical body parts and cross-attends $Q=4$ orthogonal learnable role queries per anchor frame.
 
 ### 2. Decoupled Dual-Manifold Pretraining Objective (Phase 1)
 
@@ -98,11 +98,11 @@ To prevent geometric instance separation from distorting open-vocabulary languag
 \mathcal{L}_{\text{Phase1}} = \underbrace{\lambda_{\text{EMA}}\mathcal{L}_{\text{EMA}} + \lambda_{\text{VIC}}\mathcal{L}_{\text{VICReg}} + \lambda_{\text{MAMP}}\mathcal{L}_{\text{MAMP}} + \lambda_{\text{Orth}}\mathcal{L}_{\text{Orth}}}_{\text{Pure Kinematic Self-Supervision and Token Diversity}} + \gamma(t)\underbrace{\Big(\lambda_{\text{Geo}}\mathcal{L}_{\text{Geo}} + \lambda_{\text{Sem}}\mathcal{L}_{\text{Sem}} + \lambda_{\text{Delta}}\mathcal{L}_{\text{Delta}}\Big)}_{\text{Decoupled Visual-Kinematic Grounding}}
 ```
 
-where $\mathcal{L}_{\text{Geo}}$ enforces global and 1-to-1 part-level geometric grounding, $\mathcal{L}_{\text{Sem}}$ anchors skeletal semantics inside the frozen vision-language cone, $\mathcal{L}_{\text{Delta}}$ aligns multi-scale temporal differences to cancel static room bias, $\mathcal{L}_{\text{MAMP}}$ reconstructs masked multi-stride motion velocities from visible-only tokens, and $\gamma(t)$ applies late-stage cross-modal tapering.
+where $`\mathcal{L}_{\text{Geo}}`$ enforces global and 1-to-1 part-level geometric grounding, $`\mathcal{L}_{\text{Sem}}`$ anchors skeletal semantics inside the frozen vision-language cone, $`\mathcal{L}_{\text{Delta}}`$ aligns multi-scale temporal differences to cancel static room bias, $`\mathcal{L}_{\text{MAMP}}`$ reconstructs masked multi-stride motion velocities from visible-only tokens, and $\gamma(t)$ applies late-stage cross-modal tapering.
 
 ### 3. Render-Free Cross-Modal Grounding Bridge (Phases 2–3)
 
-For multimodal reasoning without 3D-to-2D rendering, the 24 skeletal queries cross-attend over cached visual scene keys/values $(\mathbf{K}_{\text{vis}}, \mathbf{V}_{\text{vis}})$ and project directly into the token embedding space of the sparse MoE Learner LLM (`Qwen4-35B-A3B`) to generate a physically verified 4-Step Grounded MCoT trace $\mathbf{y} = (y_1, \dots, y_L)$:
+For multimodal reasoning without 3D-to-2D rendering, the 24 skeletal queries cross-attend over cached visual scene keys/values $`(\mathbf{K}_{\text{vis}}, \mathbf{V}_{\text{vis}})`$ and project directly into the token embedding space of the sparse MoE Learner LLM (`Qwen4-35B-A3B`) to generate a physically verified 4-Step Grounded MCoT trace $`\mathbf{y} = (y_1, \dots, y_L)`$:
 
 ```math
 \mathbf{H}_{\text{bridge}} = \mathcal{F}_{\text{proj}}\Big(\text{LN}\big(\text{CrossAttn}(\mathbf{Q}_{\text{geo}}, \mathbf{K}_{\text{vis}}, \mathbf{V}_{\text{vis}}) + \mathbf{Q}_{\text{sem}}\big)\Big), \qquad p_{\theta}(\mathbf{y} \mid \mathbf{H}_{\text{bridge}}, \mathbf{x}_{\text{prompt}}) = \prod_{l=1}^{L} p_{\theta}\big(y_l \mid y_{<l}, \mathbf{H}_{\text{bridge}}, \mathbf{x}_{\text{prompt}}\big)
@@ -110,13 +110,13 @@ For multimodal reasoning without 3D-to-2D rendering, the 24 skeletal queries cro
 
 ### 4. Difficulty-Aware Knowledge Distillation with Physicality Gate (Phase 4)
 
-In Phase 4—the **exclusive Expert LLM phase**—complex reasoning traces from the largest available frontier Expert LLM $\mathcal{E}$ are selectively distilled into the Learner MoE $\mathcal{S}$ (`Qwen4-35B-A3B`) using a Physicality Gate $g_{\text{phys}}(x) \in \lbrace 0, 1 \rbrace$ that verifies 3D kinematic consistency and weights samples by difficulty $w_{\text{diff}}(x)$:
+In Phase 4—the **exclusive Expert LLM phase**—complex reasoning traces from the largest available frontier Expert LLM $\mathcal{E}$ are selectively distilled into the Learner MoE $\mathcal{S}$ (`Qwen4-35B-A3B`) using a Physicality Gate $`g_{\text{phys}}(x) \in \{0, 1\}`$ that verifies 3D kinematic consistency and weights samples by difficulty $`w_{\text{diff}}(x)`$:
 
 ```math
 \mathcal{L}_{\text{DA-KD}} = \mathbb{E}_{x \sim \mathcal{D}}\Big[\mathcal{L}_{\text{CE}}\big(\mathcal{S}(x), \mathbf{y}\big) + \alpha w_{\text{diff}}(x) g_{\text{phys}}(x)\mathcal{D}_{\text{distill}}\big(\mathcal{E}(x) \Vert \mathcal{S}(x)\big)\Big]
 ```
 
-where $\mathcal{D}_{\text{distill}}$ supports either white-box top-$k$ logit / Spearman rank correlation (SRCC) distillation (local open-weight flagship MoE) or black-box sequence-level trace distillation (frontier API model).
+where $`\mathcal{D}_{\text{distill}}`$ supports either white-box top-$k$ logit / Spearman rank correlation (SRCC) distillation (local open-weight flagship MoE) or black-box sequence-level trace distillation (frontier API model).
 
 ---
 
