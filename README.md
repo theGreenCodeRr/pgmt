@@ -105,7 +105,11 @@ where $`\mathcal{L}_{\text{Geo}}`$ enforces global and 1-to-1 part-level geometr
 For multimodal reasoning without 3D-to-2D rendering, the 24 skeletal queries cross-attend over cached visual scene keys/values $`(\mathbf{K}_{\text{vis}}, \mathbf{V}_{\text{vis}})`$ and project directly into the token embedding space of the sparse MoE Learner LLM (`Qwen4-35B-A3B`) to generate a physically verified 4-Step Grounded MCoT trace $`\mathbf{y} = (y_1, \dots, y_L)`$:
 
 ```math
-\mathbf{H}_{\text{bridge}} = \mathcal{F}_{\text{proj}}\Big(\text{LN}\big(\text{CrossAttn}(\mathbf{Q}_{\text{geo}}, \mathbf{K}_{\text{vis}}, \mathbf{V}_{\text{vis}}) + \mathbf{Q}_{\text{sem}}\big)\Big), \qquad p_{\theta}(\mathbf{y} \mid \mathbf{H}_{\text{bridge}}, \mathbf{x}_{\text{prompt}}) = \prod_{l=1}^{L} p_{\theta}\big(y_l \mid y_{<l}, \mathbf{H}_{\text{bridge}}, \mathbf{x}_{\text{prompt}}\big)
+\mathbf{H}_{\text{bridge}} = \mathcal{F}_{\text{proj}}\Big(\text{LN}\big(\text{CrossAttn}(\mathbf{Q}_{\text{geo}}, \mathbf{K}_{\text{vis}}, \mathbf{V}_{\text{vis}}) + \mathbf{Q}_{\text{sem}}\big)\Big)
+```
+
+```math
+p_{\theta}(\mathbf{y} \mid \mathbf{H}_{\text{bridge}}, \mathbf{x}_{\text{prompt}}) = \prod_{l=1}^{L} p_{\theta}\big(y_l \mid y_{\lt l}, \mathbf{H}_{\text{bridge}}, \mathbf{x}_{\text{prompt}}\big)
 ```
 
 ### 4. Difficulty-Aware Knowledge Distillation with Physicality Gate (Phase 4)
@@ -135,9 +139,9 @@ flowchart LR
 | Phase | Timeline | Core Contribution | Canonical Models | Datasets / Environments | Status |
 | :---: | :---: | :--- | :--- | :--- | :---: |
 | **Phase 1** | Now – Dec 2026 | Label-free, render-free Dual-Stream Graph Token Alignment (`DS-GTA`, 24 tokens) | `MS-HyperTR-ST` + Frozen `DINOv2-L` & `SigLIP-L` *(Pretrain only; No LLM)* | `NTU RGB+D 120` (5 isolated splits) | **In Progress** |
-| **Phase 2** | Q1 – Q2 2027 | Direct skeleton-to-LLM alignment & comprehensive ablations (no 3D→2D rendering) | Frozen Phase 1 Encoder + `Qwen4-35B-A3B` *(No Expert LLM)* | `NTU RGB+D 120` + `PKU-MMD` | Planned |
-| **Phase 3** | Q2 – Q3 2027 | 4-Step Grounded MCoT physical verification & lightweight joint-retargeting adapter | Frozen Phase 1 Encoder + `Qwen4-35B-A3B` *(No Expert LLM)* | `Toyota Smarthome` (31 HOI classes) | Planned |
-| **Phase 4** | Q4 2027 | Difficulty-Aware Knowledge Distillation (`DA-KD`) + Physicality Gate + 4-bit profiling | **Exclusive Expert LLM** (Frontier Local MoE `235B+` / API) → `Qwen4-35B-A3B` | Reused verified corpora (`NTU-120`, `PKU-MMD`, `Toyota Smarthome`) | Planned |
+| **Phase 2** | Q1 2027 | Direct skeleton-to-LLM alignment & comprehensive ablations (no 3D→2D rendering) | Frozen Phase 1 Encoder + `Qwen4-35B-A3B` *(No Expert LLM)* | `NTU RGB+D 120` + `PKU-MMD` | Planned |
+| **Phase 3** | Q2 2027 | 4-Step Grounded MCoT physical verification & lightweight joint-retargeting adapter | Frozen Phase 1 Encoder + `Qwen4-35B-A3B` *(No Expert LLM)* | `Toyota Smarthome` (31 HOI classes) | Planned |
+| **Phase 4** | Q3 2027 | Difficulty-Aware Knowledge Distillation (`DA-KD`) + Physicality Gate + 4-bit profiling | **Exclusive Expert LLM** (Frontier Local MoE `235B+` / API) → `Qwen4-35B-A3B` | Reused verified corpora (`NTU-120`, `PKU-MMD`, `Toyota Smarthome`) | Planned |
 | **Phase 5** | 2028 | Cross-view occlusion resilience, Async Dual-Rate Engine (`>25 FPS`), closed-loop robotics | `Qwen4-35B-A3B` (TensorRT + INT4) on `Jetson AGX Orin / Thor` | `Ego-Exo4D` + `NVIDIA Isaac Sim` / `Open X-Embodiment` | Planned |
 
 ### Detailed Phase Scope & Governance Rules
@@ -205,7 +209,7 @@ flowchart LR
 
 | Phase | Working / Target Title | Target Venue | Datasets | Status | Artifacts |
 | :---: | :--- | :--- | :--- | :---: | :---: |
-| **Phase 1** | *Render-Free Kinematic Grounding: Label-Free Dual-Stream Alignment for Zero-Shot and Self-Supervised Skeleton Representation* | **AROB / ISAROB 2027** | `NTU RGB+D 120` | `In Preparation` | Paper (TBD) · Slides (TBD) |
+| **Phase 1** | *Render-Free Kinematic Grounding: Label-Free Dual-Stream Alignment for Zero-Shot and Self-Supervised Skeleton Representation* | **AROB 2027** | `NTU RGB+D 120` | `In Preparation` | Paper (TBD) · Slides (TBD) |
 | **Phase 2** | *Direct Render-Free Skeleton-to-LLM Alignment with Sparse MoE* *(Working Title)* | **Refereed Journal #1** *(e.g., Springer Artificial Life and Robotics)* | `NTU-120` + `PKU-MMD` | `Planned (2027)` | TBD |
 | **Phase 3** | *4-Step Grounded Multimodal Chain-of-Thought for Physically Verified Activity Reasoning* *(Working Title)* | **Int'l Conference / Journal #2** | `Toyota Smarthome` | `Planned (2027)` | TBD |
 | **Phase 4** | *Difficulty-Aware Knowledge Distillation for Compact Embodied MoE Reasoning* *(Working Title)* | **Conference / Journal #3** | `NTU-120` + `PKU-MMD` + `Toyota Smarthome` | `Planned (2027)` | TBD |
@@ -248,7 +252,7 @@ If you find this conceptual framework or future releases helpful for your resear
 @inproceedings{islam2027pgmt,
   title     = {Render-Free Kinematic Grounding: Label-Free Dual-Stream Alignment for Zero-Shot and Self-Supervised Skeleton Representation},
   author    = {Islam, MD Nurul},
-  booktitle = {Proceedings of the International Symposium on Artificial Life and Robotics (AROB / ISAROB)},
+  booktitle = {Proceedings of the International Symposium on Artificial Life and Robotics (AROB)},
   year      = {2027},
   note      = {In Preparation}
 }
