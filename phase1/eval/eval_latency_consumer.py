@@ -1,13 +1,10 @@
 #!/usr/bin/env python3
 """
-Consumer-GPU (RTX 4070) BF16 Latency, Peak VRAM & Hardware-Independent GFLOPs Profiler
-for the 28.47M Inference-Only PGMTPhase1V3 Learner (DS-GTA V3).
+Consumer-GPU (RTX 4070) BF16 Latency, Peak VRAM, and Hardware-Independent GFLOPs Profiler
+for the 28.47M Skeleton-Only DS-GTA Inference Model.
 
-Strict Guardrails:
-  - Read-only on checkpoints/phase1/ds_gta/xsub_zsl0/best_val.pth
-  - Drops all pretraining-only auxiliary modules (10.55M) before GPU profiling so
-    Peak VRAM and GFLOPs reflect the exact 28.47M deployed learner.
-  - Zero modifications to V2 files, KB/, README.md, publications/AROB27/, or running jobs.
+Drops all pretraining-only auxiliary modules (10.55M) before GPU profiling so Peak VRAM
+and GFLOPs reflect the exact 28.47M deployed inference encoder.
 """
 
 import argparse

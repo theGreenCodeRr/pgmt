@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
 """
-Isolated DS-GTA / Phase 1 V3 Full Evaluation Suite (Phase C Gate).
+DS-GTA (Phase 1) Full X-Sub Evaluation Suite.
 
 Single-pass per checkpoint over 23 NTU-120 shards computing:
-  1. Apples-to-Apples V2 Frozen Linear Probe (1024-D L2-norm mean, AdamW lr=1e-3, bs=2048)
-     + 1-NN & 5-NN for Backbone, Geo, Sem, and Fused (exact eval_inductive_v2.py protocol).
-  2. Tier 1 Leak-Free Frozen Linear Probe (1024-D BN & 6144-D Temporal-6 BN, exact
-     eval_linear_probe_plus.py protocol with 90/10 train-only HP selection).
-  3. 120-Way Open-Vocabulary ZSL (exact phase1/common.py 3x Ensemble & Single Prompt).
-  4. Strict Inductive Bidirectional Cross-Modal Retrieval (Skeleton <-> RGB: Geo, Fused, Sem;
-     exact eval_retrieval_v2.py chunked protocol).
-  5. Skeleton-Only BF16 Inference Latency & Throughput (B=1 and B=64) for the 28.47M V3 model.
+  1. Standard Frozen Linear Probe (1024-D L2-norm mean, AdamW lr=1e-3, bs=2048)
+     + 1-NN & 5-NN for Backbone, Geo, Sem, and Fused.
+  2. Leak-Free Batch-Normalized Frozen Linear Probe (1024-D BN & 6144-D Temporal-6 BN,
+     with 90/10 train-only hyperparameter selection).
+  3. 120-Way Open-Vocabulary ZSL (3x Ensemble & Single Prompt).
+  4. Strict Inductive Bidirectional Cross-Modal Retrieval (Skeleton <-> RGB: Geo, Fused, Sem).
+  5. Skeleton-Only BF16 Inference Latency & Throughput (B=1 and B=64) for the 28.47M model.
 """
 
 import os
@@ -98,7 +97,7 @@ def extract_train_features(model, shard_files, skeleton_dir, protocol, win_size,
                 sem_t = F.normalize(torch.nan_to_num(q_sem.mean(dim=1).float(), nan=0.0, posinf=0.0, neginf=0.0), p=2, dim=-1, eps=1e-8)
                 bb_t = F.normalize(qg_f.mean(dim=2), p=2, dim=-1, eps=1e-8)
 
-            # Save query-averaged (B, 6, 1024) fp16 for Tier 1 1024-D & 6144-D BN probes
+            # Save query-averaged (B, 6, 1024) fp16 for 1024-D & 6144-D BN linear probes
             qg_raw_l.append(qg_f.mean(dim=2).half().cpu())
             geo_c = F.normalize(geo_t.view(B, T, -1).mean(dim=1), p=2, dim=-1, eps=1e-8)
             sem_c = F.normalize(sem_t.view(B, T, -1).mean(dim=1), p=2, dim=-1, eps=1e-8)
@@ -455,7 +454,7 @@ def main():
         del model
         torch.cuda.empty_cache()
 
-        # 1. Apples-to-Apples V2 Baseline LP (1024-D L2) + 1-NN / 5-NN
+        # 1. Standard Frozen LP (1024-D L2) + 1-NN / 5-NN
         logger.info("--- [1] Apples-to-Apples V2 Protocol (L2-Norm Mean, AdamW lr=1e-3, bs=2048) ---")
         base_lp = {}
         base_knn1 = {}
@@ -467,7 +466,7 @@ def main():
             base_knn1[tag] = k1
             logger.info(f"  [{tag.upper():<5}] 1-NN: {k1:5.2f}% | 5-NN: {k5:5.2f}% | Linear Probe ({args.linear_epochs} ep): {lp:5.2f}%")
 
-        # 2. Tier 1 Leak-Free Frozen Linear Probe (1024-D BN & 6144-D Temporal-6 BN)
+        # 2. Leak-Free Frozen Linear Probe (1024-D BN & 6144-D Temporal-6 BN)
         logger.info("--- [2] Tier 1 Leak-Free Frozen Linear Probe (Train-Only BN + 90/10 HP Select) ---")
         X_tr_1024 = tr["t6_raw"].float().mean(dim=1)
         X_te_1024 = te["t6_raw"].float().mean(dim=1)

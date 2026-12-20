@@ -1,14 +1,10 @@
 #!/usr/bin/env python3
 """
-Final Phase 1 V3 Lock-In Evaluation:
-  1. Frozen RGB SigLIP-Large Visual Expert Reference on SynSE 110/10 (N=4,259) & 96/24 (N=9,922)
+DS-GTA (Phase 1) Official SynSE 96/24 Evaluation & Consolidated Summary Export:
+  1. Frozen RGB SigLIP-Large Reference on SynSE 110/10 (N=4,259) & 96/24 (N=9,922)
   2. Official SynSE 96/24 Sweep (xsub_zsl24, --use_ema across epoch_10, best_val, epoch_100, epoch_150, latest)
-  3. Publication-Grade 24x24 Confusion Heatmap (.png 300 DPI + .svg + .npy) + Top-10 Confused Pairs + Top-5 Best / Bottom-5 Hardest
-  4. Consolidated Lock-In JSON Export: eval_artifacts/phase1_ds_gta/v3_master_results.json
-
-Strict Guardrails:
-  - Does NOT modify V2 code/checkpoints, KB/, README.md, or publications/AROB27/.
-  - Uses strictly "expert" / "learner" and "DS-GTA" terminology in all logs, plots, and JSON outputs.
+  3. 24x24 Confusion Heatmap (.png 300 DPI + .svg + .npy) + Top-10 Confused Pairs + Top-5 Best / Bottom-5 Hardest
+  4. Consolidated JSON summary export under eval_artifacts/phase1_ds_gta/
 """
 
 import gc
@@ -547,7 +543,7 @@ def main():
         logger.info(f"  {item['class_id']} {item['name']:36s} | {item['recall_pct']:6.2f}% ({item['correct']:3d}/{item['total']:3d})")
 
     # -----------------------------------------------------------------
-    # SECTION 4: CONSOLIDATE ALL 5 SPLITS + HARDWARE BENCHMARKS INTO MASTER JSON
+    # SECTION 4: CONSOLIDATE ALL 5 SPLITS + HARDWARE BENCHMARKS INTO SUMMARY JSON
     # -----------------------------------------------------------------
     log_audit = verify_5_training_logs()
     logger.info("\n--- 5/5 Training Log Contiguity Audit ---")

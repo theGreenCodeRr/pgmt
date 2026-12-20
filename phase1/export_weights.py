@@ -1,20 +1,18 @@
 #!/usr/bin/env python3
 """
-Phase 1 (DS-GTA) Inference Weight Exporter, Model Card Generator, & Hugging Face Hub Sync.
+Phase 1 (DS-GTA) Inference Weight Exporter & Hugging Face Hub Uploader.
 
 Features:
-  1. Loads the 6 locked EMA checkpoints from checkpoints/phase1/ds_gta/ and strips
-     optimizer states, online student weights, and all 10.55M discarded pretraining
+  1. Loads the six EMA checkpoints from checkpoints/phase1/ds_gta/ and strips
+     optimizer states, online training weights, and all 10.55M pretraining
      auxiliaries — saving strictly the 28.47M (28,471,838-param) skeleton-only
-     inference state dict (FP32 default, optional --bf16) + minimal metadata into
-     exports/phase1_hf/.
-  2. Copies cached siglip_ntu120_text_emb.pt into exports/phase1_hf/.
-  3. Verifies EVERY exported .pth by loading it into DSGTAInferenceModel with
+     inference state dict (FP32 default, optional --bf16) + metadata.
+  2. Copies cached siglip_ntu120_text_emb.pt alongside the exported checkpoints.
+  3. Verifies each exported .pth by loading it into DSGTAInferenceModel with
      strict=True and asserting exact 28,471,838 parameter count.
-  4. Generates a publication-ready Hugging Face Model Card (exports/phase1_hf/README.md).
-  5. Optional --push_to_hub --repo_id <USER>/<REPO> [--private]: uploads
-     exports/phase1_hf/ via huggingface_hub.HfApi and automatically syncs live
-     HF URLs into KB/EXTERNAL_LINKS.md, README.md, and phase1/README.md.
+  4. Generates a Hugging Face Model Card (README.md) in the export directory.
+  5. Optional --push_to_hub --repo_id <USER>/<REPO> [--private]: uploads exported
+     weights via huggingface_hub.HfApi and updates download tables in README files.
 """
 
 import argparse
@@ -219,7 +217,7 @@ def _build_links_block(repo_id: str, exported_records: List[dict]) -> str:
 
 
 def sync_markdown_links(repo_id: str, exported_records: List[dict]) -> None:
-    """Update HF Hub URLs between marker tags in KB/EXTERNAL_LINKS.md, README.md, and phase1/README.md."""
+    """Update Hugging Face Hub URLs between marker comments in repository documentation."""
     repo_url = f"https://huggingface.co/{repo_id}"
     links_table = _build_links_block(repo_id, exported_records)
 

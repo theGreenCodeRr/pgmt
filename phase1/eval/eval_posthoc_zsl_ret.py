@@ -1,20 +1,17 @@
 #!/usr/bin/env python3
 """
-Read-Only Post-Hoc Zero-Shot & Inductive Retrieval Capability Check (DS-GTA V3)
+Post-Hoc Zero-Shot & Inductive Retrieval Evaluation for DS-GTA (Leak-Free).
 
-Strictly ZERO backbone retraining, ZERO test-set leakage, ZERO skeleton TTA,
-and ZERO modifications to v3_master_results.json or main presentation charts.
-
-Covers (on locked V3 EMA checkpoints: epoch_100.pth & epoch_150.pth):
+Evaluates EMA checkpoints (epoch_100.pth & epoch_150.pth) with zero backbone retraining
+and zero test-set leakage:
   1. Zero-Shot (SynSE 110/10, SynSE 96/24, 120-Way X-Sub):
-     - Baseline 3-template vs. Expanded 14-template generic neutral action prompt ensemble
+     - 3-template vs. 14-template neutral action prompt ensemble (Ens14x)
      - Train-only cone calibration alpha in {0.0, 0.25, 0.50, 0.75, 1.0} (RawTxt & CtrTxt)
-     - Strict train-only subject-disjoint validation selection of (alpha, text_mode)
+     - Train-only subject-disjoint validation selection of (alpha, text_mode)
   2. Inductive Cross-Modal Retrieval (X-Sub 51.1k Gallery, epoch_100.pth):
      - Train-only inductive QB-Norm (hubness normalization strictly using the training bank)
      - Geo + Sem cosine score fusion w*cos_geo + (1-w)*cos_sem for w in {0.85, 0.90, 0.95, 1.0}
      - Combined Geo+Sem fusion + train-only inductive QB-Norm
-     - All hyperparameters selected strictly on a train-only subject-disjoint validation gallery
 """
 
 import gc

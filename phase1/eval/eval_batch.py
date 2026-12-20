@@ -1,18 +1,15 @@
 #!/usr/bin/env python3
 """
-Full Phase 1 V3 EMA Evaluation Batch + Component Latency Profiler + Confusion Matrices.
-
-Runs on idle oniwaka (1x H100) without touching Job 14320 (imawaka), V2 files/checkpoints,
-KB/, README.md, or publications/AROB27/.
+DS-GTA (Phase 1) Batch EMA Evaluation, Latency Profiling, and Confusion Matrices.
 
 Covers:
-  1. xset_zsl0   (epoch_100, epoch_150, best_val [Ep 165], latest [Ep 200]) — LP, ZSL raw & cal, Retrieval, BN10240
-  2. xsub_zsl10  (epoch_10, epoch_100, best_val [Ep 130], epoch_150, latest [Ep 200]) — Official SynSE 110/10 raw & cal + 10x10 CMs
-  3. all_zsl0    (best_val [Ep 80], epoch_100, epoch_150, latest [Ep 200]) — Full-corpus 114.5k Retrieval + 120-Way Transductive ZSL
+  1. xset_zsl0   (epoch_100, epoch_150, best_val, latest) — LP, ZSL raw & calibrated, Retrieval
+  2. xsub_zsl10  (epoch_10, epoch_100, best_val, epoch_150, latest) — Official SynSE 110/10 + 10x10 CMs
+  3. all_zsl0    (best_val, epoch_100, epoch_150, latest) — Full-corpus 114.5k Retrieval + 120-Way ZSL
   4. Calibrated Frozen RGB SigLIP-Large Reference (N=51,108 X-Sub test, train-only alpha=0.0 & 1.0)
-  5. xsub_zsl0 Best EMA (Ep 150) — BN6144 vs BN10240 + Top-10 Most Confused Pairs (LP & Calibrated ZSL) + 120x120 .npy
+  5. xsub_zsl0 Best EMA — BN6144 vs BN10240 + Top-10 Most Confused Pairs + 120x120 .npy
   6. Component-Level BF16 Latency & Peak VRAM Profiler (50 warmup + 200 timed iters, B=1 & B=64)
-  7. Publication-grade 10x10 SynSE Confusion Matrix & 3-Panel Epoch Progression (.png 300 DPI + .svg)
+  7. 10x10 SynSE Confusion Matrix & 3-Panel Epoch Progression (.png 300 DPI + .svg)
 """
 
 import os

@@ -64,7 +64,7 @@ def gather_features(features: torch.Tensor) -> torch.Tensor:
 
 
 # =====================================================================
-# V3 UNIFIED LABEL-FREE LOSS FUNCTIONS (10 GRANULAR TELEMETRY TERMS)
+# UNIFIED LABEL-FREE LOSS FUNCTIONS (10 GRANULAR TELEMETRY TERMS)
 # =====================================================================
 def compute_ema_backbone_loss(ssl_h: dict, p_clip_mild: torch.Tensor, ema_out: dict) -> torch.Tensor:
     l_hc = (2.0 - 2.0 * (ssl_h["p_clip"] * ema_out["z_clip"].detach()).sum(dim=-1)).mean()

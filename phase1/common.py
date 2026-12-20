@@ -1,7 +1,5 @@
 """
-Shared constants, prompt utilities, and inference loading helpers for Phase 1 (DS-GTA).
-
-Self-contained module with zero external dependencies on archived/obsolete code.
+Shared NTU RGB+D 120 class definitions, prompt templates, and SigLIP text utilities for Phase 1 (DS-GTA).
 """
 
 import os

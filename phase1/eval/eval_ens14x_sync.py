@@ -1,15 +1,13 @@
 #!/usr/bin/env python3
 """
-Step 1 & Step 4.1 Lock-In Sync Script (DS-GTA V3, Ens14x Neutral Prompts):
-  1. Apples-to-Apples Ens14x evaluation of Frozen RGB SigLIP-Large visual expert (~439M)
-     on 120-Way X-Sub (N=51,108), SynSE 110/10 (N=4,259), and SynSE 96/24 (N=9,922)
-     under both Raw (alpha=0.0) and train-only Calibrated (alpha=1.0, RawTxt & CtrTxt).
-  2. Apples-to-Apples Ens14x evaluation of all_zsl0/epoch_100.pth (Full-Corpus 120-Way ZSL,
-     N=51,108 X-Sub test subset) so main4 Panel (a) is 100% Ens14x consistent.
-  3. Re-export closed-set .npy confusion matrices under locked Ens14x + train-only (alpha=1.0, CtrTxt):
+DS-GTA (Phase 1) Ens14x Neutral Prompt Evaluation & Confusion Matrix Export:
+  1. Ens14x evaluation of Frozen RGB SigLIP-Large vision encoder on 120-Way X-Sub (N=51,108),
+     SynSE 110/10 (N=4,259), and SynSE 96/24 (N=9,922) under Raw (alpha=0.0) and train-only
+     Calibrated (alpha=1.0, RawTxt & CtrTxt) settings.
+  2. Ens14x evaluation of all_zsl0/epoch_100.pth (Full-Corpus 120-Way ZSL, N=51,108 X-Sub subset).
+  3. Closed-set .npy confusion matrix export under Ens14x + train-only (alpha=1.0, CtrTxt):
      - SynSE 110/10: xsub_zsl10_synse_cm10_ens14x_{ep10,ep100,ep200}.npy
      - SynSE 96/24 : xsub_zsl24_synse_cm24_ens14x_ep100.npy
-     (Preserves legacy Ens3x .npy files untouched for full auditability.)
 """
 
 import gc

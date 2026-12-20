@@ -21,17 +21,16 @@ SYNSE_NTU120_UNSEEN_24 = (
 
 class NTURGBD_Phase1V3Dataset(Dataset):
     """
-    Isolated V3 Dataset (4-Stream Kinematics + Gapless W=20 + Stronger View Augmentation):
-    - Reads existing contiguous 118 GB v2 shards (ZERO offline RGB re-extraction needed).
+    NTU RGB+D 120 4-stream kinematic dataset (W=20 contiguous temporal windows):
+    - Reads pre-extracted dual-vision feature shards from offline_features/ntu/.
     - Emits 4 synchronized physical streams (4, W, S, 25, 3):
-        0: Joints        (clip-level SpineBase root-centered 3D coordinates)
-        1: Bones         (24 directed Kinect v2 limb vectors)
-        2: Joint Velocity(boundary-safe temporal displacement p_t - p_{t-1})
-        3: Bone Velocity (boundary-safe angular/rotational limb velocity b_t - b_{t-1})
+        0: Joints         (clip-level SpineBase root-centered 3D coordinates)
+        1: Bones          (24 directed Kinect v2 limb vectors)
+        2: Joint Velocity (boundary-safe temporal displacement p_t - p_{t-1})
+        3: Bone Velocity  (boundary-safe angular/rotational limb velocity b_t - b_{t-1})
     - Default W=20 provides >90% gapless NTU-120 clip coverage (p90 anchor step = 19 frames).
-    - Mild view expanded to +-45 deg yaw to eliminate seen-subject viewpoint memorization in
-      cross-modal Geo/Sem heads while remaining semantically consistent with RGB anchors.
-    - Heavy view applies full 360 deg yaw + pitch/roll + 3D shear + scale + temporal jitter.
+    - Mild view applies +-20 deg yaw for cross-modal alignment while heavy view applies
+      full 360 deg yaw + pitch/roll + 3D shear + scale + temporal jitter for skeleton SSL.
     """
 
     def __init__(

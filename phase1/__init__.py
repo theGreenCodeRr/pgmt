@@ -1,4 +1,4 @@
-"""Phase 1: Dual-Stream Graph Token Alignment (DS-GTA) — Locked 28.47M Skeleton Encoder."""
+"""Phase 1: Dual-Stream Graph Token Alignment (DS-GTA) — 28.47M Skeleton Encoder."""
 
 from phase1.architecture import DSGTAInferenceModel, DSGTAModel, PGMTPhase1V3
 from phase1.dataset import (

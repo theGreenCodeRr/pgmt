@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Parallel X-Set Read-Only Frozen Linear Probe Ceiling Check on imawaka (DS-GTA V3 EMA Learner).
-Imports exact helper functions from phase1/eval/eval_lp_ceiling.py without modifying it.
+NTU RGB+D 120 X-Set Frozen Linear Probe Evaluation for DS-GTA (EMA).
+Reuses helper functions from phase1/eval/eval_lp_ceiling.py.
 """
 
 import gc

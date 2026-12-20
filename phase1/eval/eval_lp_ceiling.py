@@ -1,16 +1,10 @@
 #!/usr/bin/env python3
 """
-Read-Only Frozen Linear Probe Ceiling Check (DS-GTA V3, Zero Retraining / Zero Test Leakage)
+Frozen Linear Probe Evaluation for DS-GTA (Zero Retraining, Leak-Free).
 
-Evaluates already-trained V3 EMA checkpoints on NTU RGB+D 120 X-Sub & X-Set using
-strictly frozen backbone + head embeddings and a single nn.Linear(D, 120) classifier
-with train-only BatchNorm1d(affine=False) statistics and train-only subject/setup-disjoint
-hyperparameter selection (100% leak-free).
-
-Strict Guardrails:
-  - Read-only on checkpoints, shards, and skeletons.
-  - Does NOT modify v3_master_results.json, KB/, README.md, or publications/AROB27/.
-  - Strictly "expert" / "learner" terminology in all outputs.
+Evaluates EMA checkpoints on NTU RGB+D 120 X-Sub & X-Set using frozen backbone and head
+embeddings with a single nn.Linear(D, 120) classifier, train-only BatchNorm1d(affine=False)
+statistics, and train-only subject/setup-disjoint hyperparameter selection.
 """
 
 import gc
@@ -334,7 +328,7 @@ def main():
                 f"| Train-Only Disjoint Val={len(val_idx):,d} ({n_vg}/{n_tg} groups) | Extract={time.perf_counter()-t_ck:.1f}s ---"
             )
 
-            # 1. Base1024 (V2 protocol)
+            # 1. Base1024 (L2-normalized global mean)
             t1, t5 = run_base1024_lp(tr["bb_norm"], tr["y"], te["bb_norm"], te["y"], device)
             logger.info(f"  [Base1024 (1024-D)              ] Top-1={t1:6.2f}% | Top-5={t5:6.2f}% | Δ vs Ref={t1-ref_acc:+6.2f}%")
             summary_rows.append((protocol.upper(), ck_label, "Base1024 (1024-D)", t1, t5, t1 - ref_acc))

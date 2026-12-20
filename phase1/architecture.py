@@ -185,13 +185,13 @@ def apply_rope_1d(q: torch.Tensor, k: torch.Tensor, pos: torch.Tensor) -> Tuple[
 
 
 # =====================================================================
-# MODULE 1: COMPACT REGULARIZED DUAL-STREAM VISUAL FUSION PROJECTOR V3
+# MODULE 1: COMPACT REGULARIZED DUAL-STREAM VISUAL FUSION PROJECTOR
 # =====================================================================
 class DualStreamFusionProjectorV3(nn.Module):
     """
-    Compact bottleneck visual projector (2048 -> 1024 -> 1024, ~3.15M vs V2's 6.30M)
-    with stronger dropout (0.30), modality dropout (0.30), and optional Gaussian target
-    noise during training to prevent seen-subject RGB memorization.
+    Compact bottleneck visual projector (2048 -> 1024 -> 1024, ~3.15M)
+    with dropout (0.30), modality dropout (0.30), and optional Gaussian target
+    noise during pretraining to prevent seen-subject RGB memorization.
     """
     def __init__(
         self,
@@ -375,7 +375,7 @@ class FactorizedSTHypergraphBlock(nn.Module):
 
 
 # =====================================================================
-# MODULE 3: MS-HyperTR-ST V3 (4-STREAM + 5-PART + ASYMMETRIC MAMP)
+# MODULE 3: MS-HyperTR-ST (4-STREAM + 5-PART + ASYMMETRIC MAMP)
 # =====================================================================
 class MS_HyperTR_ST_V3(nn.Module):
     """
@@ -697,7 +697,7 @@ class AsymmetricMAMPDecoderV3(nn.Module):
 
 
 # =====================================================================
-# MODULE 5: PART-AWARE QUERY POOLER + CLIP TEMPORAL TRANSFORMER V3
+# MODULE 5: PART-AWARE QUERY POOLER + CLIP TEMPORAL TRANSFORMER
 # =====================================================================
 class PartAwareQueryPoolerV3(nn.Module):
     """
@@ -845,7 +845,7 @@ class MaskedDirectCrossAttention(nn.Module):
 
 
 # =====================================================================
-# MODULE 6: FULL-HEAD MOMENTUM EMA TEACHER V3 (BACKBONE + GEO + SEM)
+# MODULE 6: FULL-HEAD MOMENTUM EMA COPY (BACKBONE + GEO + SEM)
 # =====================================================================
 class KinematicEMATeacherV3(nn.Module):
     """
@@ -917,19 +917,19 @@ class KinematicEMATeacherV3(nn.Module):
 
 
 # =====================================================================
-# MODULE 7: MASTER PHASE 1 V3 ARCHITECTURE (ISOLATED, LLM-READY)
+# MODULE 7: DS-GTA FULL PRETRAINING & INFERENCE ARCHITECTURE
 # =====================================================================
 class PGMTPhase1V3(nn.Module):
     """
-    Isolated V3 Architecture maximizing all 4 Phase 1 benchmarks + Phase 2 LLM Grounded MCoT:
-    - Backbone (24.27M): MS_HyperTR_ST_V3 (13.35M: 4-stream, 6 factorized hypergraph blocks, 5-part pool)
-                         -> PartAwareQueryPoolerV3 (4.60M: Q=4 anatomical roles with Q-Former residual)
-                         -> ClipTemporalTransformerV3 (6.31M: 1 layer, 24 grounded tokens).
-    - Decoupled Inference Heads (+4.21M): 2-layer Residual MLP Geo & Sem adapters -> 28.47M total inference.
+    DS-GTA (Phase 1) architecture:
+    - Backbone (24.27M): MS-HyperTR-ST (13.35M: 4-stream, 6 factorized hypergraph blocks, 5-part pool)
+                         -> PartAwareQueryPooler (4.60M: Q=4 anatomical roles with Q-Former residual)
+                         -> ClipTemporalTransformer (6.31M: 1 layer, 24 grounded tokens).
+    - Decoupled Inference Heads (+4.21M): 2-layer Residual MLP Geo & Sem adapters -> 28.47M inference total.
     - Pretrain-Only Auxiliary Modules (+10.55M, discarded at test):
-      AsymmetricMAMPDecoderV3 (2.09M), Compact DualStreamFusionProjectorV3 (3.15M),
+      AsymmetricMAMPDecoder (2.09M), DualStreamFusionProjector (3.15M),
       SSL Projector/Predictor (4.20M), Visual Key Projection (1.05M), embeds/scales (0.05M).
-    - Exact (B, T=6, Q=4, D=1024) -> 24 physically specialized tokens for Phase 2 LLM!
+    - Output token interface: (B, T=6, Q=4, D=1024) -> 24 part-grounded graph tokens.
     """
     def __init__(
         self,
