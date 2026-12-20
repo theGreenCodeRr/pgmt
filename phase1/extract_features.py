@@ -630,7 +630,7 @@ def main():
     parser = argparse.ArgumentParser(description="PGMT Offline Feature Extraction v2 (S2-Balanced+: T=6, 6x6 + 24x24 Key Joints)")
     parser.add_argument("--data_root", type=str, default="/nashome/nurul/datasets/ntu_rgbd")
     parser.add_argument("--skeleton_dir", type=str, default=None, help="Optional local NVMe skeleton cache dir")
-    parser.add_argument("--output_dir", type=str, default="/nashome/nurul/PGMT_Code/offline_features_v2")
+    parser.add_argument("--output_dir", type=str, default="/nashome/nurul/PGMT_Code/offline_features/ntu")
     parser.add_argument("--num_frames", type=int, default=6)
     parser.add_argument("--grid_size", type=int, default=6)
     parser.add_argument("--pad_ratio", type=float, default=0.25)

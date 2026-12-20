@@ -3,7 +3,7 @@
 Full Phase 1 V3 EMA Evaluation Batch + Component Latency Profiler + Confusion Matrices.
 
 Runs on idle oniwaka (1x H100) without touching Job 14320 (imawaka), V2 files/checkpoints,
-KB/, README.md, or AROB27/.
+KB/, README.md, or publications/AROB27/.
 
 Covers:
   1. xset_zsl0   (epoch_100, epoch_150, best_val [Ep 165], latest [Ep 200]) — LP, ZSL raw & cal, Retrieval, BN10240
@@ -17,6 +17,10 @@ Covers:
 
 import os
 import sys
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
+
 import gc
 import glob
 import time
@@ -40,10 +44,10 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.colors import LinearSegmentedColormap
 
-from dataset_split_v2 import NTURGBD_Phase1V2Dataset, SYNSE_NTU120_UNSEEN_10
-from dataset_split_v3 import NTURGBD_Phase1V3Dataset
-from pgmt_split_architecture_v3 import PGMTPhase1V3
-from eval_zeroshot_splits_v2 import NTU120_CLASSES, get_text_embeddings
+from phase1.dataset import DSGTADataset, SYNSE_NTU120_UNSEEN_10
+from phase1.dataset import NTURGBD_Phase1V3Dataset
+from phase1.architecture import PGMTPhase1V3
+from phase1.common import NTU120_CLASSES, get_text_embeddings
 
 logging.basicConfig(
     level=logging.INFO,
@@ -51,10 +55,10 @@ logging.basicConfig(
     handlers=[logging.StreamHandler(sys.stdout)],
 )
 logger = logging.getLogger(__name__)
-logging.getLogger("dataset_split_v2").setLevel(logging.WARNING)
-logging.getLogger("dataset_split_v3").setLevel(logging.WARNING)
+logging.getLogger("phase1.dataset").setLevel(logging.WARNING)
+logging.getLogger("phase1.dataset").setLevel(logging.WARNING)
 
-ART_DIR = "/nashome/nurul/PGMT_Code/eval_artifacts/v3_analysis"
+ART_DIR = "/nashome/nurul/PGMT_Code/eval_artifacts/phase1_ds_gta"
 os.makedirs(ART_DIR, exist_ok=True)
 
 
@@ -539,7 +543,7 @@ def run_calibrated_frozen_rgb_siglip(shard_files, skel_dir, text_single, text_en
     for sf in shard_files:
         sd = torch.load(sf, map_location="cpu", weights_only=True, mmap=True)
         for split, dst_v, dst_y in [("train", tr_l, None), ("test", te_l, y_te_l)]:
-            ds = NTURGBD_Phase1V2Dataset(
+            ds = DSGTADataset(
                 shard_data=sd, skeleton_dir=skel_dir,
                 protocol="xsub", split=split, zsl_classes=0,
                 window_size=16, skeleton_only=True, augment=False, return_dual_views=False,
@@ -726,7 +730,7 @@ def main():
     # -----------------------------------------------------------------
     # PART A: SECTION 3 — COMPONENT LATENCY PROFILER
     # -----------------------------------------------------------------
-    run_component_latency_profiler("checkpoints/phase1_v3/xsub_zsl0/best_val.pth", device)
+    run_component_latency_profiler("checkpoints/phase1/ds_gta/xsub_zsl0/best_val.pth", device)
 
     # -----------------------------------------------------------------
     # PART B: SECTION 2A — CALIBRATED FROZEN RGB SIGLIP-LARGE REFERENCE
@@ -740,11 +744,11 @@ def main():
     logger.info(" SECTION 1.2: xsub_zsl10 (OFFICIAL SYNSE 110/10, N=4,259 UNSEEN CLIPS, --use_ema)")
     logger.info("=" * 96)
     zsl10_ckpts = [
-        ("Epoch 10",  "checkpoints/phase1_v3/xsub_zsl10/epoch_10.pth"),
-        ("Epoch 100", "checkpoints/phase1_v3/xsub_zsl10/epoch_100.pth"),
-        ("Best Val",  "checkpoints/phase1_v3/xsub_zsl10/best_val.pth"),
-        ("Epoch 150", "checkpoints/phase1_v3/xsub_zsl10/epoch_150.pth"),
-        ("Epoch 200", "checkpoints/phase1_v3/xsub_zsl10/latest.pth"),
+        ("Epoch 10",  "checkpoints/phase1/ds_gta/xsub_zsl10/epoch_10.pth"),
+        ("Epoch 100", "checkpoints/phase1/ds_gta/xsub_zsl10/epoch_100.pth"),
+        ("Best Val",  "checkpoints/phase1/ds_gta/xsub_zsl10/best_val.pth"),
+        ("Epoch 150", "checkpoints/phase1/ds_gta/xsub_zsl10/epoch_150.pth"),
+        ("Epoch 200", "checkpoints/phase1/ds_gta/xsub_zsl10/latest.pth"),
     ]
     synse10_cms = {}
     best_synse_acc = -1.0
@@ -801,7 +805,7 @@ def main():
     logger.info("\n" + "=" * 96)
     logger.info(" SECTION 2B & 4.2: xsub_zsl0 BEST EMA (Ep 150) — BN6144 vs BN10240 + TOP-10 CONFUSED PAIRS")
     logger.info("=" * 96)
-    model, win, ep = load_v3_ema("checkpoints/phase1_v3/xsub_zsl0/best_val.pth")
+    model, win, ep = load_v3_ema("checkpoints/phase1/ds_gta/xsub_zsl0/best_val.pth")
     model = model.to(device).eval()
     tr_xs = extract_split_skeleton_only(model, shard_files, skel_dir, "xsub", "train", 0, win, device, need_q4=True)
     te_xs = extract_split_skeleton_only(model, shard_files, skel_dir, "xsub", "test", 0, win, device, need_q4=True)
@@ -843,10 +847,10 @@ def main():
     logger.info(" SECTION 1.1: xset_zsl0 (STRICT INDUCTIVE X-SET TEST, N=59,745, --use_ema)")
     logger.info("=" * 96)
     xset_ckpts = [
-        ("epoch_100.pth", "checkpoints/phase1_v3/xset_zsl0/epoch_100.pth", False),
-        ("epoch_150.pth", "checkpoints/phase1_v3/xset_zsl0/epoch_150.pth", False),
-        ("best_val.pth",  "checkpoints/phase1_v3/xset_zsl0/best_val.pth",  True),
-        ("latest.pth",    "checkpoints/phase1_v3/xset_zsl0/latest.pth",    False),
+        ("epoch_100.pth", "checkpoints/phase1/ds_gta/xset_zsl0/epoch_100.pth", False),
+        ("epoch_150.pth", "checkpoints/phase1/ds_gta/xset_zsl0/epoch_150.pth", False),
+        ("best_val.pth",  "checkpoints/phase1/ds_gta/xset_zsl0/best_val.pth",  True),
+        ("latest.pth",    "checkpoints/phase1/ds_gta/xset_zsl0/latest.pth",    False),
     ]
     for name, ckpt_p, run_10240 in xset_ckpts:
         t0 = time.perf_counter()
@@ -909,10 +913,10 @@ def main():
     logger.info(" SECTION 1.3: all_zsl0 (FULL-CORPUS 114,453 RETRIEVAL + 120-WAY TRANSDUCTIVE ZSL)")
     logger.info("=" * 96)
     all_ckpts = [
-        ("best_val.pth",  "checkpoints/phase1_v3/all_zsl0/best_val.pth"),
-        ("epoch_100.pth", "checkpoints/phase1_v3/all_zsl0/epoch_100.pth"),
-        ("epoch_150.pth", "checkpoints/phase1_v3/all_zsl0/epoch_150.pth"),
-        ("latest.pth",    "checkpoints/phase1_v3/all_zsl0/latest.pth"),
+        ("best_val.pth",  "checkpoints/phase1/ds_gta/all_zsl0/best_val.pth"),
+        ("epoch_100.pth", "checkpoints/phase1/ds_gta/all_zsl0/epoch_100.pth"),
+        ("epoch_150.pth", "checkpoints/phase1/ds_gta/all_zsl0/epoch_150.pth"),
+        ("latest.pth",    "checkpoints/phase1/ds_gta/all_zsl0/latest.pth"),
     ]
     for name, ckpt_p in all_ckpts:
         t0 = time.perf_counter()

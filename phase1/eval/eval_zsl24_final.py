@@ -4,10 +4,10 @@ Final Phase 1 V3 Lock-In Evaluation:
   1. Frozen RGB SigLIP-Large Visual Expert Reference on SynSE 110/10 (N=4,259) & 96/24 (N=9,922)
   2. Official SynSE 96/24 Sweep (xsub_zsl24, --use_ema across epoch_10, best_val, epoch_100, epoch_150, latest)
   3. Publication-Grade 24x24 Confusion Heatmap (.png 300 DPI + .svg + .npy) + Top-10 Confused Pairs + Top-5 Best / Bottom-5 Hardest
-  4. Consolidated Lock-In JSON Export: eval_artifacts/v3_analysis/v3_master_results.json
+  4. Consolidated Lock-In JSON Export: eval_artifacts/phase1_ds_gta/v3_master_results.json
 
 Strict Guardrails:
-  - Does NOT modify V2 code/checkpoints, KB/, README.md, or AROB27/.
+  - Does NOT modify V2 code/checkpoints, KB/, README.md, or publications/AROB27/.
   - Uses strictly "expert" / "learner" and "DS-GTA" terminology in all logs, plots, and JSON outputs.
 """
 
@@ -18,6 +18,10 @@ import logging
 import os
 import re
 import sys
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
+
 import time
 from datetime import datetime
 
@@ -35,14 +39,14 @@ import torch
 import torch.nn.functional as F
 from torch.utils.data import DataLoader
 
-from dataset_split_v2 import NTURGBD_Phase1V2Dataset
-from dataset_split_v3 import (
+from phase1.dataset import DSGTADataset
+from phase1.dataset import (
     NTURGBD_Phase1V3Dataset,
     SYNSE_NTU120_UNSEEN_10,
     SYNSE_NTU120_UNSEEN_24,
 )
-from eval_zeroshot_splits_v2 import NTU120_CLASSES, get_text_embeddings
-from pgmt_split_architecture_v3 import PGMTPhase1V3
+from phase1.common import NTU120_CLASSES, get_text_embeddings
+from phase1.architecture import PGMTPhase1V3
 
 logging.basicConfig(
     level=logging.INFO,
@@ -50,11 +54,11 @@ logging.basicConfig(
     handlers=[logging.StreamHandler(sys.stdout)],
 )
 logger = logging.getLogger(__name__)
-logging.getLogger("dataset_split_v2").setLevel(logging.WARNING)
-logging.getLogger("dataset_split_v3").setLevel(logging.WARNING)
+logging.getLogger("phase1.dataset").setLevel(logging.WARNING)
+logging.getLogger("phase1.dataset").setLevel(logging.WARNING)
 
 BASE_DIR = "/nashome/nurul/PGMT_Code"
-ART_DIR = os.path.join(BASE_DIR, "eval_artifacts/v3_analysis")
+ART_DIR = os.path.join(BASE_DIR, "eval_artifacts/phase1_ds_gta")
 os.makedirs(ART_DIR, exist_ok=True)
 
 
@@ -142,7 +146,7 @@ def eval_frozen_rgb_expert_synse(shard_files, skel_dir, zsl_classes: int, unseen
     for sf in shard_files:
         sd = torch.load(sf, map_location="cpu", weights_only=True, mmap=True)
         for split, dst_v, dst_y in [("train", tr_l, None), ("test", te_l, y_te_l)]:
-            ds = NTURGBD_Phase1V2Dataset(
+            ds = DSGTADataset(
                 shard_data=sd,
                 skeleton_dir=skel_dir,
                 protocol="xsub",
@@ -326,7 +330,7 @@ def verify_5_training_logs():
     ]
     audit = {}
     for split_name, job_id, node in jobs:
-        p = os.path.join(BASE_DIR, f"logs/phase1_v3_{job_id}.log")
+        p = os.path.join(BASE_DIR, f"logs/phase1/ds_gta/phase1_v3_{job_id}.log")
         txt = open(p).read()
         eps = sorted(set(int(m) for m in re.findall(r"Epoch\s+(\d+)/200", txt)))
         missing = sorted(set(range(1, 201)) - set(eps))
@@ -379,7 +383,7 @@ def main():
     t24_er = F.normalize(txt24_ens.float(), p=2, dim=-1)
     t24_ec = F.normalize(t24_er - t24_er.mean(dim=0, keepdim=True), p=2, dim=-1)
 
-    ckpt_dir = os.path.join(BASE_DIR, "checkpoints/phase1_v3/xsub_zsl24")
+    ckpt_dir = os.path.join(BASE_DIR, "checkpoints/phase1/ds_gta/xsub_zsl24")
     ckpt_list = [
         ("epoch_10.pth", os.path.join(ckpt_dir, "epoch_10.pth")),
         ("best_val.pth", os.path.join(ckpt_dir, "best_val.pth")),
@@ -585,8 +589,8 @@ def main():
         "training_log_audit": log_audit,
         "transcript_reconciliation_xsub_zsl0": {
             "canonical_sources": [
-                os.path.join(BASE_DIR, "logs/eval_v3_xsub_phaseC.log"),
-                os.path.join(BASE_DIR, "logs/eval_v3_zsl_calibration.log"),
+                os.path.join(BASE_DIR, "logs/phase1/ds_gta/eval_v3_xsub_phaseC.log"),
+                os.path.join(BASE_DIR, "logs/phase1/ds_gta/eval_v3_zsl_calibration.log"),
             ],
             "ep150_ema_raw_alpha0_ens3x": {"top1": 20.32, "top5": 49.98},
             "ep150_ema_cal_alpha1_ens3x_raw_text": {"top1": 24.75, "top5": 58.78},
@@ -610,20 +614,20 @@ def main():
                     "single_raw_top1": 21.24, "single_raw_top5": 50.21,
                     "single_ctr_top1": 21.59, "single_ctr_top5": 50.49,
                 },
-                "log_source": os.path.join(BASE_DIR, "logs/eval_v3_batch_phaseC.log"),
+                "log_source": os.path.join(BASE_DIR, "logs/phase1/ds_gta/eval_v3_batch_phaseC.log"),
             },
             "synse_110_10": expert_synse10,
             "synse_96_24": expert_synse24,
         },
         "locked_v3_benchmarks": {
             "xsub_zsl0": {
-                "checkpoints_dir": os.path.join(BASE_DIR, "checkpoints/phase1_v3/xsub_zsl0"),
+                "checkpoints_dir": os.path.join(BASE_DIR, "checkpoints/phase1/ds_gta/xsub_zsl0"),
                 "best_lp_checkpoint": "best_val.pth (epoch_150.pth, Ep 150 EMA)",
                 "best_retrieval_checkpoint": "epoch_100.pth (Ep 100 EMA)",
                 "log_sources": [
-                    os.path.join(BASE_DIR, "logs/eval_v3_xsub_phaseC.log"),
-                    os.path.join(BASE_DIR, "logs/eval_v3_zsl_calibration.log"),
-                    os.path.join(BASE_DIR, "logs/eval_v3_batch_phaseC.log"),
+                    os.path.join(BASE_DIR, "logs/phase1/ds_gta/eval_v3_xsub_phaseC.log"),
+                    os.path.join(BASE_DIR, "logs/phase1/ds_gta/eval_v3_zsl_calibration.log"),
+                    os.path.join(BASE_DIR, "logs/phase1/ds_gta/eval_v3_batch_phaseC.log"),
                 ],
                 "ep100_ema": {
                     "knn_1": 53.14, "knn_5": 53.98,
@@ -659,10 +663,10 @@ def main():
                 },
             },
             "xset_zsl0": {
-                "checkpoints_dir": os.path.join(BASE_DIR, "checkpoints/phase1_v3/xset_zsl0"),
+                "checkpoints_dir": os.path.join(BASE_DIR, "checkpoints/phase1/ds_gta/xset_zsl0"),
                 "best_lp_and_retrieval_checkpoint": "epoch_100.pth (Ep 100 EMA)",
                 "best_zsl_checkpoint": "epoch_150.pth (Ep 150 EMA)",
-                "log_source": os.path.join(BASE_DIR, "logs/eval_v3_batch_phaseC.log"),
+                "log_source": os.path.join(BASE_DIR, "logs/phase1/ds_gta/eval_v3_batch_phaseC.log"),
                 "ep100_ema": {
                     "knn_1": 60.06, "knn_5": 60.23,
                     "base1024_lp_bb": 75.86, "base1024_lp_geo": 64.98, "base1024_lp_sem": 66.09, "base1024_lp_fused": 69.52,
@@ -706,10 +710,10 @@ def main():
                 },
             },
             "all_zsl0": {
-                "checkpoints_dir": os.path.join(BASE_DIR, "checkpoints/phase1_v3/all_zsl0"),
+                "checkpoints_dir": os.path.join(BASE_DIR, "checkpoints/phase1/ds_gta/all_zsl0"),
                 "best_retrieval_checkpoint": "latest.pth (Ep 200 EMA)",
                 "best_transductive_zsl_checkpoint": "epoch_100.pth (Ep 100 EMA)",
-                "log_source": os.path.join(BASE_DIR, "logs/eval_v3_batch_phaseC.log"),
+                "log_source": os.path.join(BASE_DIR, "logs/phase1/ds_gta/eval_v3_batch_phaseC.log"),
                 "ep80_best_val_ema": {
                     "geo_s2r": {"top1": 94.00, "top5": 99.28, "top10": 99.55},
                     "geo_r2s": {"top1": 92.22, "top5": 99.14, "top10": 99.54},
@@ -738,9 +742,9 @@ def main():
                 },
             },
             "xsub_zsl10": {
-                "checkpoints_dir": os.path.join(BASE_DIR, "checkpoints/phase1_v3/xsub_zsl10"),
+                "checkpoints_dir": os.path.join(BASE_DIR, "checkpoints/phase1/ds_gta/xsub_zsl10"),
                 "peak_checkpoint": "epoch_100.pth (Ep 100 EMA)",
-                "log_source": os.path.join(BASE_DIR, "logs/eval_v3_batch_phaseC.log"),
+                "log_source": os.path.join(BASE_DIR, "logs/phase1/ds_gta/eval_v3_batch_phaseC.log"),
                 "ep10_ema": {
                     "raw_ens3x": {"top1": 56.99, "top5": 92.42},
                     "cal_ctr_ens3x": {"top1": 61.54, "top5": 92.77},
@@ -772,7 +776,7 @@ def main():
                 "peak_mode": best_overall["mode_label"],
                 "peak_top1": round(best_overall["score"], 2),
                 "peak_top5": round(best_overall["top5"], 2),
-                "log_source": os.path.join(BASE_DIR, "logs/eval_v3_zsl24_final.log"),
+                "log_source": os.path.join(BASE_DIR, "logs/phase1/ds_gta/eval_v3_zsl24_final.log"),
                 "checkpoint_sweep": sweep_results,
                 "top10_confused_pairs": top10_confused,
                 "top5_best_classes": top5_best,
@@ -781,7 +785,7 @@ def main():
         },
         "efficiency_and_compute": {
             "compute_gflops_b1": {
-                "source_log": os.path.join(BASE_DIR, "logs/eval_v3_latency_consumer.log"),
+                "source_log": os.path.join(BASE_DIR, "logs/phase1/ds_gta/eval_v3_latency_consumer.log"),
                 "MS_HyperTR_ST_V3": 82.0317,
                 "PartAwareQueryPoolerV3": 3.0989,
                 "ClipTemporalTransformerV3": 0.3043,
@@ -791,7 +795,7 @@ def main():
                 "total_skeleton_plus_120way_zsl": 85.6366,
             },
             "nvidia_h100_nvl_bf16": {
-                "source_log": os.path.join(BASE_DIR, "logs/eval_v3_batch_phaseC.log"),
+                "source_log": os.path.join(BASE_DIR, "logs/phase1/ds_gta/eval_v3_batch_phaseC.log"),
                 "b1_warmed": {
                     "e2e_skeleton_ms": 5.845, "e2e_skeleton_std_ms": 0.139, "e2e_skeleton_hz": 171.1,
                     "e2e_plus_120way_zsl_ms": 5.991, "e2e_plus_120way_zsl_std_ms": 0.206, "e2e_plus_120way_zsl_hz": 166.9,
@@ -808,7 +812,7 @@ def main():
                 },
             },
             "nvidia_rtx_4070_bf16": {
-                "source_log": os.path.join(BASE_DIR, "logs/eval_v3_latency_consumer.log"),
+                "source_log": os.path.join(BASE_DIR, "logs/phase1/ds_gta/eval_v3_latency_consumer.log"),
                 "gpu_name": "NVIDIA GeForce RTX 4070",
                 "vram_total_gb": 11.60,
                 "b1_warmed": {

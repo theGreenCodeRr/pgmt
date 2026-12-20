@@ -9,7 +9,7 @@ hyperparameter selection (100% leak-free).
 
 Strict Guardrails:
   - Read-only on checkpoints, shards, and skeletons.
-  - Does NOT modify v3_master_results.json, KB/, README.md, or AROB27/.
+  - Does NOT modify v3_master_results.json, KB/, README.md, or publications/AROB27/.
   - Strictly "expert" / "learner" terminology in all outputs.
 """
 
@@ -19,6 +19,10 @@ import logging
 import os
 import re
 import sys
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
+
 import time
 
 import numpy as np
@@ -28,8 +32,8 @@ import torch.nn.functional as F
 import torch.optim as optim
 from torch.utils.data import DataLoader
 
-from dataset_split_v3 import NTURGBD_Phase1V3Dataset
-from pgmt_split_architecture_v3 import PGMTPhase1V3
+from phase1.dataset import NTURGBD_Phase1V3Dataset
+from phase1.architecture import PGMTPhase1V3
 
 logging.basicConfig(
     level=logging.INFO,
@@ -37,7 +41,7 @@ logging.basicConfig(
     handlers=[logging.StreamHandler(sys.stdout)],
 )
 logger = logging.getLogger(__name__)
-logging.getLogger("dataset_split_v3").setLevel(logging.WARNING)
+logging.getLogger("phase1.dataset").setLevel(logging.WARNING)
 
 BASE_DIR = "/nashome/nurul/PGMT_Code"
 
@@ -296,15 +300,15 @@ def main():
     # Top checkpoints to evaluate (note: on xsub_zsl0, best_val.pth == epoch_150.pth, verified Ep=150)
     plan = [
         ("xsub", 78.62, [
-            ("epoch_100.pth", os.path.join(BASE_DIR, "checkpoints/phase1_v3/xsub_zsl0/epoch_100.pth")),
-            ("best_val.pth (Ep150)", os.path.join(BASE_DIR, "checkpoints/phase1_v3/xsub_zsl0/best_val.pth")),
-            ("latest.pth (Ep200)", os.path.join(BASE_DIR, "checkpoints/phase1_v3/xsub_zsl0/latest.pth")),
+            ("epoch_100.pth", os.path.join(BASE_DIR, "checkpoints/phase1/ds_gta/xsub_zsl0/epoch_100.pth")),
+            ("best_val.pth (Ep150)", os.path.join(BASE_DIR, "checkpoints/phase1/ds_gta/xsub_zsl0/best_val.pth")),
+            ("latest.pth (Ep200)", os.path.join(BASE_DIR, "checkpoints/phase1/ds_gta/xsub_zsl0/latest.pth")),
         ]),
         ("xset", 80.86, [
-            ("epoch_100.pth", os.path.join(BASE_DIR, "checkpoints/phase1_v3/xset_zsl0/epoch_100.pth")),
-            ("epoch_150.pth", os.path.join(BASE_DIR, "checkpoints/phase1_v3/xset_zsl0/epoch_150.pth")),
-            ("best_val.pth (Ep165)", os.path.join(BASE_DIR, "checkpoints/phase1_v3/xset_zsl0/best_val.pth")),
-            ("latest.pth (Ep200)", os.path.join(BASE_DIR, "checkpoints/phase1_v3/xset_zsl0/latest.pth")),
+            ("epoch_100.pth", os.path.join(BASE_DIR, "checkpoints/phase1/ds_gta/xset_zsl0/epoch_100.pth")),
+            ("epoch_150.pth", os.path.join(BASE_DIR, "checkpoints/phase1/ds_gta/xset_zsl0/epoch_150.pth")),
+            ("best_val.pth (Ep165)", os.path.join(BASE_DIR, "checkpoints/phase1/ds_gta/xset_zsl0/best_val.pth")),
+            ("latest.pth (Ep200)", os.path.join(BASE_DIR, "checkpoints/phase1/ds_gta/xset_zsl0/latest.pth")),
         ]),
     ]
 

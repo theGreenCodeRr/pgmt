@@ -1247,3 +1247,107 @@ class PGMTPhase1V3(nn.Module):
             )
 
         return out
+
+
+# =====================================================================
+# STANDALONE 28.47M SKELETON-ONLY INFERENCE MODEL (NO PRETRAIN AUXILIARIES)
+# =====================================================================
+INFERENCE_MODULE_PREFIXES = (
+    "kinematic_encoder.",
+    "temporal_pooler.",
+    "clip_temporal.",
+    "geo_head.",
+    "sem_head.",
+)
+
+
+class DSGTAInferenceModel(nn.Module):
+    """
+    Standalone 28.47M (28,471,838 params) render-free, skeleton-only DS-GTA inference encoder.
+    Contains strictly the 5 inference modules (all 10.55M auxiliary pretraining modules excluded):
+      - kinematic_encoder (MS-HyperTR-ST): 13,346,718 params
+      - temporal_pooler (PartAwareQueryPooler): 4,604,544 params
+      - clip_temporal (ClipTemporalTransformer): 6,313,984 params
+      - geo_head (2-layer Residual MLP): 2,103,296 params
+      - sem_head (2-layer Residual MLP): 2,103,296 params
+    Loads exported inference checkpoints with strict=True.
+    """
+
+    def __init__(
+        self,
+        vis_dim: int = 1024,
+        max_subjects: int = 2,
+        num_queries: int = 4,
+        num_frames: int = 6,
+        window_size: int = 20,
+    ):
+        super().__init__()
+        self.vis_dim = vis_dim
+        self.max_subjects = max_subjects
+        self.num_queries = num_queries
+        self.num_frames = num_frames
+        self.window_size = window_size
+
+        self.kinematic_encoder = MS_HyperTR_ST_V3(
+            num_nodes=25, window_size=window_size, patch_t=2, max_subjects=max_subjects,
+            hidden_dim=384, num_layers=6, num_heads=8, dim_feedforward=1152,
+            dropout=0.1, drop_path_rate=0.1,
+        )
+        self.temporal_pooler = PartAwareQueryPoolerV3(
+            input_dim=384, embed_dim=vis_dim, num_queries=num_queries, max_window=window_size // 2,
+        )
+        self.clip_temporal = ClipTemporalTransformerV3(
+            embed_dim=vis_dim, num_frames=num_frames, num_queries=num_queries,
+            num_layers=1, num_heads=8, dim_feedforward=1024, dropout=0.1, drop_path=0.1,
+        )
+        self.geo_head = ResidualMLPAdapter(dim=vis_dim, dropout=0.1)
+        self.sem_head = ResidualMLPAdapter(dim=vis_dim, dropout=0.1)
+
+    def encode_kinematics_backbone(
+        self,
+        kinematic_streams: torch.Tensor,
+        subject_mask: Optional[torch.Tensor] = None,
+    ):
+        safe_kin = torch.nan_to_num(kinematic_streams, nan=0.0, posinf=0.0, neginf=0.0)
+        enc = self.kinematic_encoder(
+            safe_kin, subject_mask=subject_mask, asymmetric_mask=False, w_vis=self.window_size // 2
+        )
+        q_graph = self.temporal_pooler(enc["part_tokens"], enc["safe_mask"], w_vis_idx=enc["w_vis_idx"])
+        q_graph = self.clip_temporal(q_graph)  # (B, T=6, Q=4, D=1024)
+        return q_graph, enc
+
+    def encode_kinematics(
+        self,
+        kinematic_streams: torch.Tensor,
+        subject_mask: Optional[torch.Tensor] = None,
+        return_backbone: bool = False,
+    ):
+        B, T = kinematic_streams.shape[:2]
+        q_graph, _ = self.encode_kinematics_backbone(kinematic_streams, subject_mask=subject_mask)
+        q_flat = q_graph.view(B * T, self.num_queries, self.vis_dim)
+        q_flat_geo = self.geo_head(q_flat)
+        q_flat_sem = self.sem_head(q_flat)
+        if return_backbone:
+            return q_flat_geo, q_flat_sem, q_graph
+        return q_flat_geo, q_flat_sem
+
+    def forward(
+        self,
+        kinematic_streams: torch.Tensor,
+        subject_mask: Optional[torch.Tensor] = None,
+    ) -> dict:
+        B, T = kinematic_streams.shape[:2]
+        q_flat_geo, q_flat_sem, q_graph = self.encode_kinematics(
+            kinematic_streams, subject_mask=subject_mask, return_backbone=True
+        )
+        z_geo = F.normalize(q_flat_geo.view(B, T, self.num_queries, -1).mean(dim=(1, 2)).float(), p=2, dim=-1, eps=1e-8)
+        z_sem = F.normalize(q_flat_sem.view(B, T, self.num_queries, -1).mean(dim=(1, 2)).float(), p=2, dim=-1, eps=1e-8)
+        return {
+            "tokens": q_graph,   # (B, 6, 4, 1024) -> 24 grounded graph tokens
+            "z_geo": z_geo,      # (B, 1024) L2-normalized geometric embedding
+            "z_sem": z_sem,      # (B, 1024) L2-normalized semantic embedding
+        }
+
+
+# Clean canonical alias
+DSGTAModel = PGMTPhase1V3

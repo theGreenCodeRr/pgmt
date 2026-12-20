@@ -22,6 +22,10 @@ import glob
 import logging
 import os
 import sys
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
+
 import time
 
 os.environ.setdefault("HF_HOME", "/nashome/nurul/PGMT_Code/hf_cache")
@@ -34,13 +38,13 @@ import torch.nn.functional as F
 from torch.utils.data import DataLoader
 from transformers import AutoTokenizer, SiglipTextModel
 
-from dataset_split_v3 import (
+from phase1.dataset import (
     NTURGBD_Phase1V3Dataset,
     SYNSE_NTU120_UNSEEN_10,
     SYNSE_NTU120_UNSEEN_24,
 )
-from eval_zeroshot_splits_v2 import NTU120_CLASSES, RECIPROCAL_TWO_PERSON_INDICES, get_text_embeddings
-from pgmt_split_architecture_v3 import PGMTPhase1V3
+from phase1.common import NTU120_CLASSES, RECIPROCAL_TWO_PERSON_INDICES, get_text_embeddings
+from phase1.architecture import PGMTPhase1V3
 
 logging.basicConfig(
     level=logging.INFO,
@@ -48,7 +52,7 @@ logging.basicConfig(
     handlers=[logging.StreamHandler(sys.stdout)],
 )
 logger = logging.getLogger(__name__)
-logging.getLogger("dataset_split_v3").setLevel(logging.WARNING)
+logging.getLogger("phase1.dataset").setLevel(logging.WARNING)
 
 BASE_DIR = "/nashome/nurul/PGMT_Code"
 
@@ -526,8 +530,8 @@ def main():
     all_rows += run_zsl_benchmark(
         "SynSE 110/10", 10, list(SYNSE_NTU120_UNSEEN_10),
         [
-            ("epoch_100.pth", os.path.join(BASE_DIR, "checkpoints/phase1_v3/xsub_zsl10/epoch_100.pth")),
-            ("epoch_150.pth", os.path.join(BASE_DIR, "checkpoints/phase1_v3/xsub_zsl10/epoch_150.pth")),
+            ("epoch_100.pth", os.path.join(BASE_DIR, "checkpoints/phase1/ds_gta/xsub_zsl10/epoch_100.pth")),
+            ("epoch_150.pth", os.path.join(BASE_DIR, "checkpoints/phase1/ds_gta/xsub_zsl10/epoch_150.pth")),
         ],
         shard_files, skel_dir, txt3_all, txt14_all, device, ref_t1=67.88,
     )
@@ -535,8 +539,8 @@ def main():
     all_rows += run_zsl_benchmark(
         "SynSE 96/24", 24, list(SYNSE_NTU120_UNSEEN_24),
         [
-            ("epoch_100.pth", os.path.join(BASE_DIR, "checkpoints/phase1_v3/xsub_zsl24/epoch_100.pth")),
-            ("epoch_150.pth", os.path.join(BASE_DIR, "checkpoints/phase1_v3/xsub_zsl24/epoch_150.pth")),
+            ("epoch_100.pth", os.path.join(BASE_DIR, "checkpoints/phase1/ds_gta/xsub_zsl24/epoch_100.pth")),
+            ("epoch_150.pth", os.path.join(BASE_DIR, "checkpoints/phase1/ds_gta/xsub_zsl24/epoch_150.pth")),
         ],
         shard_files, skel_dir, txt3_all, txt14_all, device, ref_t1=43.06,
     )
@@ -544,14 +548,14 @@ def main():
     all_rows += run_zsl_benchmark(
         "120-Way X-Sub", 0, [],
         [
-            ("epoch_100.pth", os.path.join(BASE_DIR, "checkpoints/phase1_v3/xsub_zsl0/epoch_100.pth")),
-            ("epoch_150.pth", os.path.join(BASE_DIR, "checkpoints/phase1_v3/xsub_zsl0/epoch_150.pth")),
+            ("epoch_100.pth", os.path.join(BASE_DIR, "checkpoints/phase1/ds_gta/xsub_zsl0/epoch_100.pth")),
+            ("epoch_150.pth", os.path.join(BASE_DIR, "checkpoints/phase1/ds_gta/xsub_zsl0/epoch_150.pth")),
         ],
         shard_files, skel_dir, txt3_all, txt14_all, device, ref_t1=24.98,
     )
     # 4. Inductive Retrieval (X-Sub 51.1k, epoch_100.pth)
     all_rows += run_inductive_retrieval_posthoc(
-        os.path.join(BASE_DIR, "checkpoints/phase1_v3/xsub_zsl0/epoch_100.pth"),
+        os.path.join(BASE_DIR, "checkpoints/phase1/ds_gta/xsub_zsl0/epoch_100.pth"),
         shard_files, skel_dir, device,
     )
 

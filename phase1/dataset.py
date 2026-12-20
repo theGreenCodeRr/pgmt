@@ -504,3 +504,6 @@ class NTURGBD_Phase1V3Dataset(Dataset):
 
     def __len__(self):
         return len(self.indices)
+
+# Clean canonical alias
+DSGTADataset = NTURGBD_Phase1V3Dataset

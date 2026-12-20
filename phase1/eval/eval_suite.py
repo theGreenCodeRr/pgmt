@@ -7,7 +7,7 @@ Single-pass per checkpoint over 23 NTU-120 shards computing:
      + 1-NN & 5-NN for Backbone, Geo, Sem, and Fused (exact eval_inductive_v2.py protocol).
   2. Tier 1 Leak-Free Frozen Linear Probe (1024-D BN & 6144-D Temporal-6 BN, exact
      eval_linear_probe_plus.py protocol with 90/10 train-only HP selection).
-  3. 120-Way Open-Vocabulary ZSL (exact eval_zeroshot_splits_v2.py 3x Ensemble & Single Prompt).
+  3. 120-Way Open-Vocabulary ZSL (exact phase1/common.py 3x Ensemble & Single Prompt).
   4. Strict Inductive Bidirectional Cross-Modal Retrieval (Skeleton <-> RGB: Geo, Fused, Sem;
      exact eval_retrieval_v2.py chunked protocol).
   5. Skeleton-Only BF16 Inference Latency & Throughput (B=1 and B=64) for the 28.47M V3 model.
@@ -15,6 +15,10 @@ Single-pass per checkpoint over 23 NTU-120 shards computing:
 
 import os
 import sys
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
+
 import gc
 import glob
 import time
@@ -31,9 +35,9 @@ import torch.nn.functional as F
 import torch.optim as optim
 from torch.utils.data import DataLoader, TensorDataset
 
-from dataset_split_v3 import NTURGBD_Phase1V3Dataset
-from pgmt_split_architecture_v3 import PGMTPhase1V3
-from eval_zeroshot_splits_v2 import get_text_embeddings
+from phase1.dataset import NTURGBD_Phase1V3Dataset
+from phase1.architecture import PGMTPhase1V3
+from phase1.common import get_text_embeddings
 
 logging.basicConfig(
     level=logging.INFO,
@@ -41,7 +45,7 @@ logging.basicConfig(
     handlers=[logging.StreamHandler(sys.stdout)],
 )
 logger = logging.getLogger(__name__)
-logging.getLogger("dataset_split_v3").setLevel(logging.WARNING)
+logging.getLogger("phase1.dataset").setLevel(logging.WARNING)
 
 
 def load_v3_checkpoint(ckpt_path: str, use_ema: bool = True):

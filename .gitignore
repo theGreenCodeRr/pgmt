@@ -1,21 +1,32 @@
+# Python & IDE caches
 __pycache__/
+*.py[cod]
 .vscode/
+.ipynb_checkpoints/
+.pytest_cache/
+
+# Virtual environments & framework caches
 env/
-tmp/
-checkpoints/
-logs/
 hf_cache/
 torch_cache/
 matplotlib_cache/
-outputs/
-offline_features/
-torchelastic_ilsu54gm/
-checkpoints_retrain/
-slurmFiles/
-offline_features_v2/
-obsolete/
-KB/
-AROB27/
-ZZ_notes/
-eval_artifacts/
 
+# Local data, checkpoints, exports, artifacts, logs & outputs
+offline_features/
+offline_features_v2/
+checkpoints/
+checkpoints_retrain/
+exports/
+eval_artifacts/
+logs/
+outputs/
+tmp/
+
+# Private research KB, publications & legacy archives
+KB/
+publications/
+AROB27/
+obsolete/
+ZZ_notes/
+slurmFiles/
+*.pdf

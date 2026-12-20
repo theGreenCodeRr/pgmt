@@ -4,10 +4,10 @@ Consumer-GPU (RTX 4070) BF16 Latency, Peak VRAM & Hardware-Independent GFLOPs Pr
 for the 28.47M Inference-Only PGMTPhase1V3 Learner (DS-GTA V3).
 
 Strict Guardrails:
-  - Read-only on checkpoints/phase1_v3/xsub_zsl0/best_val.pth
+  - Read-only on checkpoints/phase1/ds_gta/xsub_zsl0/best_val.pth
   - Drops all pretraining-only auxiliary modules (10.55M) before GPU profiling so
     Peak VRAM and GFLOPs reflect the exact 28.47M deployed learner.
-  - Zero modifications to V2 files, KB/, README.md, AROB27/, or running jobs.
+  - Zero modifications to V2 files, KB/, README.md, publications/AROB27/, or running jobs.
 """
 
 import argparse
@@ -16,6 +16,10 @@ import logging
 import os
 import socket
 import sys
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
+
 import time
 
 import numpy as np
@@ -24,7 +28,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 from torch.utils.flop_counter import FlopCounterMode
 
-from pgmt_split_architecture_v3 import PGMTPhase1V3
+from phase1.architecture import PGMTPhase1V3
 
 logging.basicConfig(
     level=logging.INFO,
@@ -34,7 +38,7 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
-# Official Kinect v2 24 directed bone pairs (Target -> Source) matching dataset_split_v3.py
+# Official Kinect v2 24 directed bone pairs (Target -> Source) matching phase1/dataset.py
 BONE_PAIRS = (
     (1, 0), (20, 1), (2, 20), (3, 2), (20, 4), (4, 5), (5, 6), (6, 7),
     (20, 8), (8, 9), (9, 10), (10, 11), (0, 12), (12, 13), (13, 14),
@@ -148,7 +152,7 @@ def main():
     parser.add_argument(
         "--ckpt",
         type=str,
-        default="/nashome/nurul/PGMT_Code/checkpoints/phase1_v3/xsub_zsl0/best_val.pth",
+        default="/nashome/nurul/PGMT_Code/checkpoints/phase1/ds_gta/xsub_zsl0/best_val.pth",
     )
     parser.add_argument("--use_ema", action="store_true", default=True)
     parser.add_argument("--warmup", type=int, default=50)

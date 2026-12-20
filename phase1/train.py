@@ -1,5 +1,9 @@
 import os
 import sys
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
+
 import gc
 import glob
 import math
@@ -16,8 +20,8 @@ from torch.utils.data import DataLoader
 from torch.utils.data.distributed import DistributedSampler
 from tqdm import tqdm
 
-from dataset_split_v3 import NTURGBD_Phase1V3Dataset
-from pgmt_split_architecture_v3 import PGMTPhase1V3, KinematicEMATeacherV3
+from phase1.dataset import NTURGBD_Phase1V3Dataset
+from phase1.architecture import PGMTPhase1V3, KinematicEMATeacherV3
 
 logging.basicConfig(
     level=logging.INFO,
@@ -374,7 +378,7 @@ def load_cached_siglip_text_embeddings(device: torch.device, cache_path: str = N
     if cache_path and os.path.exists(cache_path):
         return torch.load(cache_path, map_location="cpu", weights_only=True)
     from transformers import AutoTokenizer, SiglipTextModel
-    from eval_zeroshot_splits_v2 import NTU120_CLASSES
+    from phase1.common import NTU120_CLASSES
     model_id = "google/siglip-large-patch16-384"
     tok = AutoTokenizer.from_pretrained(model_id, local_files_only=True)
     txt_model = SiglipTextModel.from_pretrained(model_id, local_files_only=True).to(device).eval()
@@ -712,7 +716,7 @@ def main():
     parser.add_argument("--num_workers", type=int, default=4)
     parser.add_argument("--feature_dir", type=str, default="/nashome/nurul/PGMT_Code/offline_features/ntu")
     parser.add_argument("--skeleton_dir", type=str, default="/tmp/skeleton_cache")
-    parser.add_argument("--save_dir", type=str, default="/nashome/nurul/PGMT_Code/checkpoints/phase1_v3")
+    parser.add_argument("--save_dir", type=str, default="/nashome/nurul/PGMT_Code/checkpoints/phase1/ds_gta")
     parser.add_argument("--save_every", type=int, default=10)
     parser.add_argument("--val_every", type=int, default=5)
     parser.add_argument("--debug_nan_hooks", action="store_true", help="Attach per-layer NaN/Inf hooks (adds CUDA sync overhead; use only for debugging)")

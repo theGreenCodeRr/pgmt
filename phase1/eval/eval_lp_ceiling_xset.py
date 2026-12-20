@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Parallel X-Set Read-Only Frozen Linear Probe Ceiling Check on imawaka (DS-GTA V3 EMA Learner).
-Imports exact helper functions from eval_v3_lp_ceiling.py without modifying it.
+Imports exact helper functions from phase1/eval/eval_lp_ceiling.py without modifying it.
 """
 
 import gc
@@ -9,11 +9,15 @@ import glob
 import logging
 import os
 import sys
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
+
 import time
 
 import torch
 
-from eval_v3_lp_ceiling import (
+from phase1.eval.eval_lp_ceiling import (
     BASE_DIR,
     extract_frozen_features,
     load_v3_ema_learner,
@@ -28,7 +32,7 @@ logging.basicConfig(
     handlers=[logging.StreamHandler(sys.stdout)],
 )
 logger = logging.getLogger(__name__)
-logging.getLogger("dataset_split_v3").setLevel(logging.WARNING)
+logging.getLogger("phase1.dataset").setLevel(logging.WARNING)
 
 
 def main():
@@ -60,10 +64,10 @@ def main():
 
     ref_acc = 80.86
     ckpts = [
-        ("epoch_100.pth", os.path.join(BASE_DIR, "checkpoints/phase1_v3/xset_zsl0/epoch_100.pth")),
-        ("epoch_150.pth", os.path.join(BASE_DIR, "checkpoints/phase1_v3/xset_zsl0/epoch_150.pth")),
-        ("best_val.pth (Ep165)", os.path.join(BASE_DIR, "checkpoints/phase1_v3/xset_zsl0/best_val.pth")),
-        ("latest.pth (Ep200)", os.path.join(BASE_DIR, "checkpoints/phase1_v3/xset_zsl0/latest.pth")),
+        ("epoch_100.pth", os.path.join(BASE_DIR, "checkpoints/phase1/ds_gta/xset_zsl0/epoch_100.pth")),
+        ("epoch_150.pth", os.path.join(BASE_DIR, "checkpoints/phase1/ds_gta/xset_zsl0/epoch_150.pth")),
+        ("best_val.pth (Ep165)", os.path.join(BASE_DIR, "checkpoints/phase1/ds_gta/xset_zsl0/best_val.pth")),
+        ("latest.pth (Ep200)", os.path.join(BASE_DIR, "checkpoints/phase1/ds_gta/xset_zsl0/latest.pth")),
     ]
 
     summary_rows = []

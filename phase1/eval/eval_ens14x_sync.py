@@ -18,6 +18,10 @@ import json
 import logging
 import os
 import sys
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
+
 import time
 
 os.environ.setdefault("HF_HOME", "/nashome/nurul/PGMT_Code/hf_cache")
@@ -29,13 +33,13 @@ import torch
 import torch.nn.functional as F
 from torch.utils.data import DataLoader
 
-from dataset_split_v2 import NTURGBD_Phase1V2Dataset
-from dataset_split_v3 import (
+from phase1.dataset import DSGTADataset
+from phase1.dataset import (
     NTURGBD_Phase1V3Dataset,
     SYNSE_NTU120_UNSEEN_10,
     SYNSE_NTU120_UNSEEN_24,
 )
-from eval_v3_posthoc_zsl_ret import (
+from phase1.eval.eval_posthoc_zsl_ret import (
     BASE_DIR,
     build_14_template_text_embeddings,
     extract_sem_with_subjects,
@@ -48,10 +52,10 @@ logging.basicConfig(
     handlers=[logging.StreamHandler(sys.stdout)],
 )
 logger = logging.getLogger(__name__)
-logging.getLogger("dataset_split_v2").setLevel(logging.WARNING)
-logging.getLogger("dataset_split_v3").setLevel(logging.WARNING)
+logging.getLogger("phase1.dataset").setLevel(logging.WARNING)
+logging.getLogger("phase1.dataset").setLevel(logging.WARNING)
 
-ART_DIR = os.path.join(BASE_DIR, "eval_artifacts/v3_analysis")
+ART_DIR = os.path.join(BASE_DIR, "eval_artifacts/phase1_ds_gta")
 
 
 def compute_cm(y_true: np.ndarray, y_pred: np.ndarray, num_classes: int) -> np.ndarray:
@@ -91,7 +95,7 @@ def eval_frozen_rgb_expert_ens14(shard_files, skel_dir, zsl_classes: int, eval_l
     for sf in shard_files:
         sd = torch.load(sf, map_location="cpu", weights_only=True, mmap=True)
         for split, dst_v, dst_y in [("train", tr_l, None), ("test", te_l, y_te_l)]:
-            ds = NTURGBD_Phase1V2Dataset(
+            ds = DSGTADataset(
                 shard_data=sd, skeleton_dir=skel_dir,
                 protocol="xsub", split=split, zsl_classes=zsl_classes,
                 window_size=16, skeleton_only=True, augment=False, return_dual_views=False,
@@ -204,7 +208,7 @@ def main():
 
     logger.info("\n--- STEP 1B: Full-Corpus all_zsl0 ep100 EMA (Ens14x, Apples-to-Apples for main4 Panel a) ---")
     all_120 = eval_all_zsl0_ep100_ens14(
-        os.path.join(BASE_DIR, "checkpoints/phase1_v3/all_zsl0/epoch_100.pth"),
+        os.path.join(BASE_DIR, "checkpoints/phase1/ds_gta/all_zsl0/epoch_100.pth"),
         shard_files, skel_dir, txt14_all, device,
     )
 
@@ -212,16 +216,16 @@ def main():
     logger.info("\n--- STEP 4.1: Exporting Locked Ens14x (alpha=1.0, CtrTxt) Confusion Matrices ---")
     cm_jobs = [
         ("SynSE 110/10 Ep 10", 10, list(SYNSE_NTU120_UNSEEN_10),
-         os.path.join(BASE_DIR, "checkpoints/phase1_v3/xsub_zsl10/epoch_10.pth"),
+         os.path.join(BASE_DIR, "checkpoints/phase1/ds_gta/xsub_zsl10/epoch_10.pth"),
          "xsub_zsl10_synse_cm10_ens14x_ep10.npy"),
         ("SynSE 110/10 Ep 100", 10, list(SYNSE_NTU120_UNSEEN_10),
-         os.path.join(BASE_DIR, "checkpoints/phase1_v3/xsub_zsl10/epoch_100.pth"),
+         os.path.join(BASE_DIR, "checkpoints/phase1/ds_gta/xsub_zsl10/epoch_100.pth"),
          "xsub_zsl10_synse_cm10_ens14x_ep100.npy"),
         ("SynSE 110/10 Ep 200", 10, list(SYNSE_NTU120_UNSEEN_10),
-         os.path.join(BASE_DIR, "checkpoints/phase1_v3/xsub_zsl10/latest.pth"),
+         os.path.join(BASE_DIR, "checkpoints/phase1/ds_gta/xsub_zsl10/latest.pth"),
          "xsub_zsl10_synse_cm10_ens14x_ep200.npy"),
         ("SynSE 96/24 Ep 100", 24, list(SYNSE_NTU120_UNSEEN_24),
-         os.path.join(BASE_DIR, "checkpoints/phase1_v3/xsub_zsl24/epoch_100.pth"),
+         os.path.join(BASE_DIR, "checkpoints/phase1/ds_gta/xsub_zsl24/epoch_100.pth"),
          "xsub_zsl24_synse_cm24_ens14x_ep100.npy"),
     ]
 
