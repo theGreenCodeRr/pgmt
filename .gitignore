@@ -8,8 +8,8 @@ __pycache__/
 # Virtual environments & framework caches
 env/
 hf_cache/
-torch_cache/
-matplotlib_cache/
+torch_cache
+matplotlib_cache
 
 # Local data, checkpoints, exports, artifacts, logs & outputs
 offline_features/
@@ -23,6 +23,7 @@ outputs/
 tmp/
 
 # Private research KB, publications & legacy archives
+private/
 KB/
 publications/
 AROB27/
