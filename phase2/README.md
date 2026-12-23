@@ -1,3 +1,5 @@
-# Phase 2: Skeleton-Grounded Multimodal LLM Integration
+# Phase 2: Render-Free Efficiency, Ablations, and Multi-Tier Scaling
 
-In Phase 2, we connect the 24 part-grounded graph tokens from Phase 1 (`DS-GTA`) directly to a compact multimodal LLM for skeleton-grounded physical reasoning without 3D-to-2D rendering. This stage also completes systematic pretraining component ablations, extends zero-shot and LLM-grounded evaluation to PKU-MMD, and profiles quantization for real-time robotics deployment. Code, configs, and checkpoints will be released here as experiments conclude.
+Phase 2 extends the Phase 1 (`DS-GTA`) representation with systematic component ablations, expanded zero-shot and cross-format skeleton benchmarks, and multi-tier hardware efficiency profiling without 3D-to-2D rendering.
+
+Code, evaluation scripts, and pretrained checkpoints will be released here upon publication of the extended journal manuscript.

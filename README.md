@@ -2,7 +2,7 @@
 
 # PGMT: Pose-Grounded Multimodal Transformer
 
-**A multi-phase PhD research framework for render-free 3D skeletal grounding, physically verified reasoning, and real-time embodied AI.**
+**A multi-phase PhD research framework for render-free 3D skeletal grounding, physically grounded reasoning, and real-time embodied AI.**
 
 [![PyTorch](https://img.shields.io/badge/Framework-PyTorch-EE4C2C?style=flat-square&logo=pytorch&logoColor=white)](https://pytorch.org/)
 [![Hugging Face](https://img.shields.io/badge/Hugging_Face-DS--GTA--NTU120-FFD21E?style=flat-square&logo=huggingface&logoColor=black)](https://huggingface.co/greenCodeRr/DS-GTA-NTU120)
@@ -19,23 +19,23 @@
 
 ## Project Overview
 
-This repository hosts the official PyTorch code and research progression for **PGMT (Pose-Grounded Multimodal Transformer)**, a multi-phase PhD project on real-time, physically grounded human-activity understanding for embodied AI.
+This repository hosts the official PyTorch code and research progression for **PGMT (Pose-Grounded Multimodal Transformer)**, a multi-phase PhD project on real-time, render-free human-activity understanding for embodied AI.
 
-Current vision-language models (VLMs), vision-language-action (VLA) models, and skeleton-to-LLM pipelines face three recurring bottlenecks when deployed in interactive physical environments. First, dense multimodal models run at low frame rates (1–10 Hz), creating a temporal mismatch with fast 3D human joint motion (30–60 Hz). Second, monolithic pixel models lack explicit 3D skeletal topology and are sensitive to background clutter, whereas recent skeleton-to-LLM methods project sparse 3D skeletons back into 2D RGB video frames—reintroducing rendering latency and thousands of redundant visual tokens. Third, unconstrained chain-of-thought reasoning and multi-turn LLM loops inflate latency and hinder real-time edge deployment (>25 FPS).
+Current multimodal and 3D action-understanding pipelines face three recurring bottlenecks when deployed in interactive physical environments. First, dense vision-language and vision-language-action models run at low frame rates (1–10 Hz), creating a temporal mismatch with fast 3D human joint motion (30–60 Hz). Second, many recent skeleton-to-LLM and 3D scene-reasoning approaches project sparse 3D geometry back into 2D RGB frames to leverage vision-language backbones, introducing heavy rendering latency and thousands of redundant visual tokens. Third, heavy multi-step reasoning loops inflate end-to-end latency and hinder real-time edge deployment (>25 FPS).
 
-PGMT addresses these issues through a **"Reason-Slower, React-Faster"** architecture that separates slow scene semantics (~3–5 Hz) from fast 3D skeletal kinematics (~30–60 Hz). Starting from a render-free, label-free 3D hypergraph encoder that condenses skeletal motion into **24 part-grounded graph tokens** (Phase 1), subsequent phases bridge those tokens directly to compact sparse Mixture-of-Experts (MoE) LLMs (Phase 2), enforce structured physical verification through Grounded Multimodal Chain-of-Thought (Phase 3), distill high-complexity reasoning via Difficulty-Aware Knowledge Distillation (Phase 4), and validate cross-view occlusion resilience and embedded edge deployment (Phase 5).
+PGMT addresses these challenges through a **"Reason-Slower, React-Faster"** paradigm that decouples fast native 3D kinematic tokenization from higher-level semantic reasoning. Starting from a label-free, render-free 3D hypergraph encoder that condenses skeletal motion into **24 part-grounded graph tokens** (Phase 1), subsequent phases investigate efficiency, systematic ablations, and multi-tier hardware scaling (Phase 2), physically grounded reasoning (Phase 3), model compression and cross-tier distillation (Phase 4), and closed-loop embodied simulation and robotics deployment (Phase 5).
 
 ---
 
 ## Research Roadmap & Phases
 
-| Phase | Title & Focus | Datasets / Environments | Status | Directory / Links |
-| :---: | :--- | :--- | :---: | :--- |
-| **Phase 1** | **DS-GTA:** Label-free, render-free dual-stream kinematic alignment (24 tokens, no LLM) | `NTU RGB+D 120` | **Completed** | [`phase1/`](phase1/README.md) · [HF Weights](https://huggingface.co/greenCodeRr/DS-GTA-NTU120) |
-| **Phase 2** | **Direct Skeleton-to-LLM Alignment:** Compact MoE LLM bridge & component ablations | `NTU RGB+D 120`, `PKU-MMD` | In Progress | [`phase2/`](phase2/README.md) |
-| **Phase 3** | **Grounded MCoT:** 4-step physical verification & joint-retargeting adapter | `Toyota Smarthome` | Planned | *(Upcoming)* |
-| **Phase 4** | **DA-KD:** Difficulty-aware knowledge distillation with a Physicality Gate | Phases 2–3 corpora | Planned | *(Upcoming)* |
-| **Phase 5** | **Cross-View, Sim & Edge:** Occlusion resilience & >25 FPS edge deployment | `Ego-Exo4D`, `NVIDIA Isaac Sim` | Planned | *(Upcoming)* |
+| Phase | Research Focus | Status | Directory / Links |
+| :---: | :--- | :---: | :--- |
+| **Phase 1** | **DS-GTA:** Label-free, render-free dual-stream kinematic alignment (24 tokens, skeleton-only inference) | **Completed** | [`phase1/`](phase1/README.md) · [HF Weights](https://huggingface.co/greenCodeRr/DS-GTA-NTU120) |
+| **Phase 2** | **Efficiency, Scaling & Extended Benchmarks:** Systematic ablations, cross-benchmark render-free evaluation, and multi-tier hardware profiling | In Progress | [`phase2/`](phase2/README.md) |
+| **Phase 3** | **Physically Grounded Reasoning:** Structured spatial-kinematic reasoning over compact 3D tokens | Planned | *(Upcoming)* |
+| **Phase 4** | **Compression & Distillation:** Cross-tier knowledge distillation and low-precision optimization for lightweight deployment | Planned | *(Upcoming)* |
+| **Phase 5** | **Embodied Simulation & Robotics:** Real-time closed-loop simulation and edge robotics deployment (>25 FPS) | Planned | *(Upcoming)* |
 
 <details open>
 <summary><strong>Phase 1 — DS-GTA: Render-Free Representation Alignment (Completed)</strong></summary>
@@ -50,32 +50,32 @@ In Phase 1, we introduce **Dual-Stream Graph Token Alignment (`DS-GTA`)**, align
 </details>
 
 <details>
-<summary><strong>Phase 2 — Direct Skeleton-to-LLM Alignment & Benchmark Extension (In Progress)</strong></summary>
+<summary><strong>Phase 2 — Efficiency, Multi-Tier Scaling & Extended Benchmarks (In Progress)</strong></summary>
 
-Phase 2 connects the 24 part-grounded tokens from Phase 1 directly to a compact sparse MoE LLM (`Qwen4-35B-A3B`) for skeleton-grounded reasoning without 3D-to-2D rendering. It also completes systematic pretraining component ablations and extends evaluation from `NTU RGB+D 120` to `PKU-MMD` (`46/5` and `39/12` splits).
+Phase 2 extends the render-free 24-token `DS-GTA` representation toward an extended journal study focused on efficiency, systematic component ablations, expanded zero-shot and cross-format skeleton benchmarks, and multi-tier hardware latency profiling across edge, consumer, and high-capacity compute tiers.
 
 - **Directory:** [`phase2/README.md`](phase2/README.md)
 
 </details>
 
 <details>
-<summary><strong>Phase 3 — 4-Step Grounded Multimodal Chain-of-Thought (Planned)</strong></summary>
+<summary><strong>Phase 3 — Physically Grounded Reasoning (Planned)</strong></summary>
 
-Phase 3 enforces a structured four-step physical reasoning protocol (*Actor & Object Identification → Action Understanding → Spatial Grounding → Physical Verification*) to suppress spatial hallucinations in domestic human-object interaction, introducing a lightweight joint-retargeting adapter evaluated on `Toyota Smarthome`.
-
-</details>
-
-<details>
-<summary><strong>Phase 4 — Difficulty-Aware Knowledge Distillation (Planned)</strong></summary>
-
-Phase 4 distills complex physical reasoning from a frontier LLM into the compact sparse MoE model using Difficulty-Aware Knowledge Distillation (`DA-KD`) gated by a Physicality Gate, evaluated on verified corpora from Phases 2–3 alongside 4-bit quantization profiling.
+Phase 3 investigates structured, physically grounded multimodal reasoning directly over compact 3D kinematic tokens to suppress spatial hallucinations in complex human-object interaction without 3D-to-2D rendering.
 
 </details>
 
 <details>
-<summary><strong>Phase 5 — Cross-View Generalization, Simulation & Edge Deployment (Planned)</strong></summary>
+<summary><strong>Phase 4 — Cross-Tier Distillation & Compression (Planned)</strong></summary>
 
-Phase 5 evaluates cross-view (egocentric and exocentric) occlusion resilience on `Ego-Exo4D`, validates closed-loop robotic execution in `NVIDIA Isaac Sim` / `Open X-Embodiment`, and profiles an asynchronous dual-rate engine (`>25 FPS` via TensorRT and INT4) on embedded edge hardware (NVIDIA Jetson AGX Orin / Thor).
+Phase 4 explores cross-tier knowledge distillation and quantization to transfer high-capacity multimodal understanding into compact models suitable for latency-constrained edge systems.
+
+</details>
+
+<details>
+<summary><strong>Phase 5 — Embodied Simulation & Edge Robotics Deployment (Planned)</strong></summary>
+
+Phase 5 integrates real-time render-free human motion representations into closed-loop embodied simulation and physical edge robotics platforms targeting >25 FPS operation.
 
 </details>
 
@@ -90,7 +90,7 @@ PGMT/
 ├── README.md          # Umbrella PGMT overview and 5-phase research roadmap
 ├── environment.yml    # Base Conda environment specification
 ├── phase1/            # Phase 1 (DS-GTA): self-contained code, evals, and phase1/README.md
-└── phase2/            # Phase 2 (Compact MLLM integration & ablations): phase2/README.md
+└── phase2/            # Phase 2 (Efficiency, ablations & extended benchmarks): phase2/README.md
 ```
 
 ---
